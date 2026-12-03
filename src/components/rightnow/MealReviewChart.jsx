@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from "react";
-import { formatGlucose, formatGlucoseDelta, glucoseUnitLabel } from "@/lib/glucoseUnits";
+import { formatGlucose, formatGlucoseDelta, glucoseUnitLabel, formatGlucoseReading } from "@/lib/glucoseUnits";
 
 const PALETTE = {
   ink: "#3f3830",
@@ -212,12 +212,12 @@ export default function MealReviewChart({
         {/* Pinned value badges — only when not narrow */}
         {!isNarrow && startBadge && (
           <Badge style={startBadge} tone="neutral">
-            Start {formatGlucose(startValue)}
+            Start {formatGlucoseReading(startValue)}
           </Badge>
         )}
         {!isNarrow && peakBadge && (
           <Badge style={peakBadge} tone="peak">
-            Peak {formatGlucose(resolvedPeakValue)} · +{Math.round(timeToPeakMin)}m
+            Peak {formatGlucoseReading(resolvedPeakValue)} · +{Math.round(timeToPeakMin)}m
           </Badge>
         )}
         {!isNarrow && riseBadge && (
@@ -237,10 +237,10 @@ export default function MealReviewChart({
       {isNarrow && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           {showStartBadge && (
-            <Badge tone="neutral">Start {formatGlucose(startValue)}</Badge>
+            <Badge tone="neutral">Start {formatGlucoseReading(startValue)}</Badge>
           )}
           {showPeakBadge && (
-            <Badge tone="peak">Peak {formatGlucose(resolvedPeakValue)} · +{Math.round(timeToPeakMin)}m</Badge>
+            <Badge tone="peak">Peak {formatGlucoseReading(resolvedPeakValue)} · +{Math.round(timeToPeakMin)}m</Badge>
           )}
           {showRiseBadge && (
             <Badge tone={deltaFromBaseline > 0 ? "rise" : "drop"}>{formatGlucoseDelta(deltaFromBaseline)} rise</Badge>

@@ -1,5 +1,5 @@
 import { format } from "date-fns";
-import { formatGlucose, glucoseUnitLabel } from "@/lib/glucoseUnits";
+import { formatGlucose, glucoseUnitLabel, formatGlucoseReading } from "@/lib/glucoseUnits";
 import { DISCLAIMER } from "./reportCatalog";
 
 // Band styling — Stackd's own status-indicator colors (sage etc.), not Clarity's.
@@ -36,6 +36,14 @@ export function hourLabel(h) {
 /** Convert a raw mg/dL stat to display units (rounded once). */
 export function val(stat) {
   return formatGlucose(stat);
+}
+
+/**
+ * A reading extreme (a low or a high), never an average: below 40 and above
+ * 400 read LOW and HIGH, because Dexcom reported no measurement there.
+ */
+export function valReading(stat) {
+  return formatGlucoseReading(stat);
 }
 
 export function unit() {

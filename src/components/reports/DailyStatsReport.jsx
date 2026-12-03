@@ -1,4 +1,4 @@
-import { ReportCard, val, unit } from "./reportShared";
+import { ReportCard, val, valReading, unit } from "./reportShared";
 
 // Daily Statistics — Monday→Sunday breakdown, split into daytime and the
 // overnight hours. Transposed so each row is one metric (Average, In target,
@@ -28,7 +28,7 @@ function StatTable({ ds, mode }) {
     },
     {
       label: "Low–High",
-      f: (c) => (c ? `${val(c.min)}–${val(c.max)}` : "—"),
+      f: (c) => (c ? `${valReading(c.min)}–${valReading(c.max)}` : "—"),
       tiny: true,
     },
     {

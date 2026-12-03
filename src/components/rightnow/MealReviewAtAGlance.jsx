@@ -14,7 +14,7 @@ import { reconcileMealNarrative } from "@/lib/mealNarrativeReconciler";
 import { useMealModelResolution, entrySpeedFactorFromResolution, hasLearnedTimingFromResolution, learnedTimingCaptionFromResolution, deriveSpeedClass } from "@/hooks/useMealModelResolution";
 import { getDoseTimingInfo, isBasalInsulinType } from "@/lib/insulinPharmacology";
 import { formatRemaining as formatRemainingUnits } from "@/lib/remainingInsulin";
-import { formatGlucose, glucoseUnitLabel } from "@/lib/glucoseUnits";
+import { formatGlucose, glucoseUnitLabel, formatGlucoseReading } from "@/lib/glucoseUnits";
 import { markProjectionInputsChanged } from "@/lib/projection/projectionStaleness";
 
 
@@ -312,8 +312,9 @@ export default function MealReviewAtAGlance({ mealInsight, glucoseReadings }) {
   const unitLabel = glucoseUnitLabel();
 
   const correctionAvailable = Number.isFinite(d.correctionGlucoseValue);
-  const startingGlucose = correctionAvailable ? formatGlucose(d.correctionGlucoseValue) : null;
-  const correctionInRange = correctionAvailable && startingGlucose >= targetLow && startingGlucose <= targetHigh;
+  const startingGlucose = correctionAvailable ? formatGlucoseReading(d.correctionGlucoseValue) : null;
+  // Compared on the reading itself, never on its display text.
+  const correctionInRange = correctionAvailable && d.correctionGlucoseValue >= targetLow && d.correctionGlucoseValue <= targetHigh;
   let correctionLabel;
   let correctionValue;
   if (!correctionAvailable) {
@@ -351,7 +352,7 @@ export default function MealReviewAtAGlance({ mealInsight, glucoseReadings }) {
   const peakTimingMin = Number.isFinite(glucoseAnalysis.timeToPeakMin) ? glucoseAnalysis.timeToPeakMin : null;
   const timingTail =
     !verdictAlreadyQuotesNumbers && Number.isFinite(peakOutcome) && peakTimingMin != null
-      ? ` Peak ${formatGlucose(peakOutcome)} ${formatSpanWords(peakTimingMin)} after this meal.`
+      ? ` Peak ${formatGlucoseReading(peakOutcome)} ${formatSpanWords(peakTimingMin)} after this meal.`
       : "";
   const scopedNumbers = `${insightLine.replace(/[.!?]+$/, "")}.${timingTail}`;
   const scopedStats = !waitingForReadings && Number.isFinite(glucoseAnalysis.timeInRangePct)

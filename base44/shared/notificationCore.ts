@@ -116,6 +116,8 @@ export interface ReadingRow {
   recorded_at?: unknown;
   source?: unknown;
   user_id?: string;
+  /** "low" or "high" when the source reported LOW or HIGH instead of a number. */
+  value_qualifier?: unknown;
   /** The source's own trend for this measurement, when it reported one. */
   trend?: unknown;
 }
@@ -128,6 +130,8 @@ export interface Sample {
   source: string;
   /** Recognised source trend for THIS measurement, or null. Never inherited. */
   trend: string | null;
+  /** "low" or "high" when this measurement is a reported boundary, else null. */
+  qualifier?: string | null;
 }
 
 /** A trend is only ever taken from the reading it was reported with. */
@@ -154,7 +158,11 @@ export function normalizeSamples(rows: ReadingRow[] | null | undefined, nowMs: n
     if (at > nowMs + toleranceMs) continue;
     if (seen.has(at)) continue;
     seen.add(at);
-    out.push({ id: String(row?.id ?? `${at}`), value, at, source, trend: sampleTrend(source, row?.trend) });
+    out.push({
+      id: String(row?.id ?? `${at}`), value, at, source,
+      trend: sampleTrend(source, row?.trend),
+      qualifier: row?.value_qualifier === "low" || row?.value_qualifier === "high" ? row.value_qualifier : null,
+    });
   }
   return out.sort((a, b) => a.at - b.at);
 }
@@ -373,6 +381,8 @@ export const GENERIC_TITLE = "Stackd update";
 export const GENERIC_BODY = "Open Stackd to review.";
 export const PRIVATE_URGENT_TITLE = "Urgent Stackd alert";
 
+import { formatGlucoseReadingValue } from "./glucoseQualifier.ts";
+
 export function formatGlucoseValue(value: unknown, units: unknown): string {
   const v = Number(value);
   if (!Number.isFinite(v)) return "-";
@@ -403,6 +413,8 @@ export interface CopyInput {
   category: DeliveryCategory;
   /** The triggering measurement's own value, never a later fetch. */
   value?: number | null;
+  /** "low" or "high" when the source reported LOW or HIGH instead of a number. */
+  valueQualifier?: string | null;
   units?: string | null;
   readingAt?: number | null;
   timeZone?: string | null;
@@ -501,8 +513,9 @@ export function buildNotificationCopy(input: CopyInput): PushCopy {
     return { title: `${lead}${PUSH_LABELS.missing_readings}`, body: parts.join(" ") };
   }
 
-  const units = unitLabel(input.units);
-  const value = formatGlucoseValue(input.value, input.units);
+  // A reading the sensor reported as LOW or HIGH is never announced as a
+  // numeral: the title says LOW, with no unit after it.
+  const reading = formatGlucoseReadingValue(input.value, input.valueQualifier, input.units);
   const resolved = 'resolvedTrend' in input ? input.resolvedTrend : input.trend;
   const targetLow = Number(input.targetLow);
   // A rising arrow under the person's own range reads "coming back up". This is
@@ -512,7 +525,9 @@ export function buildNotificationCopy(input: CopyInput): PushCopy {
     (Number.isFinite(targetLow) && Number(input.value) < targetLow);
   const pair = trendPresentation(resolved, { below });
   const arrow = pair ? trendGlyph(pair) : null;
-  const title = `${lead}${value} ${units}${arrow ? ` ${arrow}` : ""}`;
+  const title = reading.unit
+    ? `${lead}${reading.text} ${reading.unit}${arrow ? ` ${arrow}` : ""}`
+    : `${lead}${reading.text}${arrow ? ` ${arrow}` : ""}`;
 
   // Every glucose preview repeats what the arrow already says — the trend word,
   // capitalised. No threshold, level or zone name ever reaches a preview.

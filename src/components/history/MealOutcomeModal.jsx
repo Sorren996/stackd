@@ -16,7 +16,7 @@ import { getInsulinProfile, generateActivityCurve, isBasalInsulinType } from "@/
 import { GLUCOSE_STATUS_COLORS, readHighReference, FIXED_LOW_REFERENCE } from "@/lib/glucoseStatus";
 import { useIsLightTheme } from "@/lib/theme";
 import { getGraphTheme } from "@/lib/graphTheme";
-import { formatGlucose, formatGlucoseAbsDelta, glucoseUnitLabel, glucoseDeltaUnit } from "@/lib/glucoseUnits";
+import { formatGlucose, formatGlucoseAbsDelta, glucoseUnitLabel, glucoseDeltaUnit, formatGlucoseReading } from "@/lib/glucoseUnits";
 
 const MIN_MS = 60 * 1000;
 const HOUR_MS = 60 * MIN_MS;
@@ -292,12 +292,12 @@ export default function MealOutcomeModal({ meal, glucose, insulin, targetLow, ta
             <div className="mt-4 grid grid-cols-3 gap-2">
               <div className="rounded-xl border px-3 py-2.5 text-center" style={{ background: "#fdf9f2", borderColor: "#eadccf" }}>
                 <p className="text-[9px] uppercase tracking-wider text-white/30">Before meal</p>
-                <p className="mt-0.5 text-sm font-bold text-white/80">{formatGlucose(meal.startingGlucose)}</p>
+                <p className="mt-0.5 text-sm font-bold text-white/80">{formatGlucoseReading(meal.startingGlucose)}</p>
                 <p className="text-[8px] text-white/25">{glucoseUnitLabel()}</p>
               </div>
               <div className="rounded-xl border px-3 py-2.5 text-center" style={{ background: "#fdf9f2", borderColor: "#eadccf" }}>
                 <p className="text-[9px] uppercase tracking-wider text-white/30">{meal.rise > 0 ? "Peak" : "End"}</p>
-                <p className="mt-0.5 text-sm font-bold" style={{ color: riseColor }}>{formatGlucose(meal.peakGlucose)}</p>
+                <p className="mt-0.5 text-sm font-bold" style={{ color: riseColor }}>{formatGlucoseReading(meal.peakGlucose)}</p>
                 <p className="text-[8px] text-white/25">{glucoseUnitLabel()}</p>
               </div>
               <div className="rounded-xl border px-3 py-2.5 text-center" style={{ background: "#fdf9f2", borderColor: "#eadccf" }}>

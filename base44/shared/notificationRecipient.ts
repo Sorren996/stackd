@@ -157,6 +157,7 @@ export async function evaluateRecipient({ sr, ownerId, prefs: storedPreferences,
   // Built from the triggering measurement itself: its value, its timestamp and
   // its own source trend. A later fetch never substitutes for what fired it.
   const copy = buildNotificationCopy({ category: decision.category, value: decision.sample.value,
+    valueQualifier: decision.sample.qualifier ?? null,
     readingAt: decision.sample.at, units: displaySettings?.glucose_units || 'mg/dL', timeZone: displaySettings?.timezone || prefs.quiet_timezone || 'UTC',
     showDetails: prefs.show_health_details === true, personName: relationship?.sharer_display_name,
     durationMinutes: decision.durationMinutes, trend: decision.sample.trend ?? null, nowMs,

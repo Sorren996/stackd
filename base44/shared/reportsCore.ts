@@ -2,6 +2,8 @@
 // for the multi-report system. No LLM, no doses as suggestions, no estimates.
 // Every number is a factual sum/statistic over the user's own logged data.
 
+import { formatGlucoseReadingValue } from "./glucoseQualifier.ts";
+
 // ── Band conventions (Dexcom Clarity thresholds, but rendered with Stackd's
 //    own status-indicator colors — sage etc. — not Clarity's red/orange/green) ──
 export const BANDS = [
@@ -616,7 +618,11 @@ function buildDailyReport(agg, doses, carbs, tzOffsetMinutes, targetLow, targetH
         events.push({ time: d.time, type: "Support", details: d.type || "Insulin", valueText: `${Math.round(d.units * 10) / 10}u` });
       }
       for (const m of manualByDate?.[date] || []) {
-        events.push({ time: m.time, type: "Manual reading", details: "", valueText: `${Math.round(Number(m.value))} mg/dL` });
+        // A reading the sensor reported as LOW or HIGH prints as that word,
+        // never as the boundary number with a unit after it.
+        const reading = formatGlucoseReadingValue(m.value, m.value_qualifier, "mg/dL");
+        events.push({ time: m.time, type: "Manual reading", details: "",
+          valueText: reading.unit ? `${reading.text} ${reading.unit}` : reading.text });
       }
       events.sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime());
       const hasIrregular = events.some((e) => e.type === "Manual reading") || events.length > 0;

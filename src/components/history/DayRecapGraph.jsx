@@ -17,7 +17,7 @@ import { hasDelayedRise } from "@/lib/mealMonitoring";
 import { useIsLightTheme } from "@/lib/theme";
 import { getGraphTheme } from "@/lib/graphTheme";
 import { minutesOfDay, getGlucoseAt, findReadingNear } from "@/lib/dayRecapMetrics";
-import { formatGlucose, formatGlucoseAbsDelta, glucoseUnitLabel, glucoseDeltaUnit } from "@/lib/glucoseUnits";
+import { formatGlucose, formatGlucoseAbsDelta, glucoseUnitLabel, glucoseDeltaUnit, formatGlucoseReading } from "@/lib/glucoseUnits";
 
 const HOUR = 60;
 const DAY_MIN = 24 * 60;
@@ -105,13 +105,13 @@ function EventPopover({ event, onClose }) {
                 <p className="text-[10px] font-medium" style={{ color: "#8a6db8" }}>Higher protein / fat</p>
               )}
               {payload.glucoseAt != null && (
-                <p className="text-[10px] text-white/45">{formatGlucose(payload.glucoseAt)} {glucoseUnitLabel()} at meal</p>
+                <p className="text-[10px] text-white/45">{formatGlucoseReading(payload.glucoseAt)} {glucoseUnitLabel()} at meal</p>
               )}
               {payload.glucoseAt60 != null && (
-                <p className="text-[10px] text-white/45">60 min later → {formatGlucose(payload.glucoseAt60)} {glucoseUnitLabel()}</p>
+                <p className="text-[10px] text-white/45">60 min later → {formatGlucoseReading(payload.glucoseAt60)} {glucoseUnitLabel()}</p>
               )}
               {payload.glucoseAt120 != null && (
-                <p className="text-[10px] text-white/45">120 min later → {formatGlucose(payload.glucoseAt120)} {glucoseUnitLabel()}</p>
+                <p className="text-[10px] text-white/45">120 min later → {formatGlucoseReading(payload.glucoseAt120)} {glucoseUnitLabel()}</p>
               )}
               {payload.rise != null && (
                 <p
@@ -128,10 +128,10 @@ function EventPopover({ event, onClose }) {
             <div className="space-y-1">
               <p className="text-[11px] text-white/55">{Math.round(payload.units * 10) / 10} units</p>
               {payload.glucoseAt != null && (
-                <p className="text-[10px] text-white/45">{formatGlucose(payload.glucoseAt)} {glucoseUnitLabel()} at dose</p>
+                <p className="text-[10px] text-white/45">{formatGlucoseReading(payload.glucoseAt)} {glucoseUnitLabel()} at dose</p>
               )}
               {payload.glucoseAt60 != null && (
-                <p className="text-[10px] text-white/45">60 min later → {formatGlucose(payload.glucoseAt60)} {glucoseUnitLabel()}</p>
+                <p className="text-[10px] text-white/45">60 min later → {formatGlucoseReading(payload.glucoseAt60)} {glucoseUnitLabel()}</p>
               )}
               {payload.change != null && (
                 <p

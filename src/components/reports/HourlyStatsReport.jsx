@@ -1,4 +1,4 @@
-import { ReportCard, val, unit, hourLabel } from "./reportShared";
+import { ReportCard, val, valReading, unit, hourLabel } from "./reportShared";
 
 // Hourly Statistics — the same weekday-style metrics, hour by hour, across
 // all 24 hours. A compact horizontal table keeps 24 columns glanceable.
@@ -37,7 +37,7 @@ export default function HourlyStatsReport({ reports }) {
             {[
               { label: "Avg", f: (v) => (v ? val(v.mean) : "—"), u: true },
               { label: "In target", f: (v) => (v ? `${v.target}%` : "—") },
-              { label: "Low–High", f: (v) => (v ? `${val(v.min)}–${val(v.max)}` : "—"), tiny: true },
+              { label: "Low–High", f: (v) => (v ? `${valReading(v.min)}–${valReading(v.max)}` : "—"), tiny: true },
               { label: "CV", f: (v) => (v ? `${v.cv?.toFixed?.(0) ?? v.cv}%` : "—") },
               { label: "Reads", f: (v) => (v ? v.count : "—") },
             ].map((row, ri) => (

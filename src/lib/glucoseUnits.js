@@ -130,6 +130,19 @@ export function formatGlucoseReading(mgdl, qualifier = null) {
   return formatGlucose(mgdl);
 }
 
+/**
+ * LOW / HIGH / integer, always in mg/dL. For surfaces that print mg/dL only
+ * (reports, exported documents) and must never carry a reading outside
+ * Dexcom's reported band as a numeral.
+ */
+export function formatGlucoseReadingMgdl(mgdl, qualifier = null) {
+  const state = glucoseReadingState(mgdl, qualifier);
+  if (state === "low") return "LOW";
+  if (state === "high") return "HIGH";
+  const n = Number(mgdl);
+  return Number.isFinite(n) ? String(Math.round(n)) : "—";
+}
+
 /** The unit that belongs beside a formatted reading ("" for LOW and HIGH). */
 export function glucoseReadingUnit(mgdl, qualifier = null) {
   return glucoseReadingState(mgdl, qualifier) ? "" : glucoseUnitLabel();

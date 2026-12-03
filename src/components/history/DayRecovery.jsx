@@ -2,7 +2,7 @@ import { format } from "date-fns";
 import { TrendingDown } from "lucide-react";
 import DaySection from "./DaySection";
 import { formatDuration } from "@/lib/dayRecapMetrics";
-import { formatGlucose, formatGlucoseAbsDelta, glucoseDeltaUnit } from "@/lib/glucoseUnits";
+import { formatGlucoseReading, formatGlucoseAbsDelta, glucoseDeltaUnit } from "@/lib/glucoseUnits";
 
 export default function DayRecovery({ recovery, bare = false }) {
   if (!recovery) return null;
@@ -13,13 +13,13 @@ export default function DayRecovery({ recovery, bare = false }) {
     <div className="space-y-3">
       <div className="flex items-center justify-center gap-3 py-2">
         <div className="text-center">
-          <p className="text-2xl font-black" style={{ color: "#3f3830" }}>{formatGlucose(startValue)}</p>
+          <p className="text-2xl font-black" style={{ color: "#3f3830" }}>{formatGlucoseReading(startValue)}</p>
           <p className="text-[9px]" style={{ color: "#746959" }}>{format(new Date(startTime), "h:mm a")}</p>
         </div>
         <span style={{ color: "#746959" }}>↑</span>
         <div className="text-center">
           <p className="text-2xl font-black" style={{ color: "#af751b" }}>
-            {formatGlucose(peakValue)}
+            {formatGlucoseReading(peakValue)}
           </p>
           <p className="text-[9px]" style={{ color: "#746959" }}>{format(new Date(peakTime), "h:mm a")}</p>
         </div>
@@ -27,7 +27,7 @@ export default function DayRecovery({ recovery, bare = false }) {
           <>
             <span style={{ color: "#746959" }}>↓</span>
             <div className="text-center">
-              <p className="text-2xl font-black" style={{ color: "#3f3830" }}>{formatGlucose(recoveryValue)}</p>
+              <p className="text-2xl font-black" style={{ color: "#3f3830" }}>{formatGlucoseReading(recoveryValue)}</p>
               <p className="text-[9px]" style={{ color: "#746959" }}>{recoveryTime ? format(new Date(recoveryTime), "h:mm a") : ""}</p>
             </div>
           </>

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { format } from "date-fns";
 import HistoricalSheet from "./HistoricalSheet";
-import { formatGlucose, glucoseUnitLabel } from "@/lib/glucoseUnits";
+import { formatGlucoseReading, glucoseReadingUnit } from "@/lib/glucoseUnits";
 
 const DOT = { meal: "#5b6550", rescue: "#a89e8d", dose: "#8a9488", reading: "#a89e8d" };
 
@@ -11,7 +11,11 @@ function detailFor(event) {
     const carbs = `${Math.round(event.carbs)} g carbs`;
     return event.kind === "rescue" ? `${carbs} · rescue carbs` : carbs;
   }
-  if (event.value != null) return `${formatGlucose(event.value)} ${glucoseUnitLabel()}`;
+  if (event.value != null) {
+    const text = formatGlucoseReading(event.value, event.value_qualifier);
+    const unit = glucoseReadingUnit(event.value, event.value_qualifier);
+    return unit ? `${text} ${unit}` : text;
+  }
   return "";
 }
 

@@ -2,6 +2,7 @@ import { fmtTime, targetOf, GRAY, MUTED } from "@/lib/pdf/theme";
 import { headingBlock, textBlock } from "@/lib/pdf/blocks";
 import { dayChartBlock } from "@/lib/pdf/charts";
 import { flowTable } from "@/lib/pdf/table";
+import { formatGlucoseReadingMgdl } from "@/lib/glucoseUnits";
 
 // One spotlight day: heading + chart kept together, then the events table
 // (header kept with its first row), then a one-line stat summary.
@@ -38,7 +39,7 @@ export function renderDayDetail(flow, reports, title, tag, day, events) {
     flow.place(
       textBlock(
         flow,
-        `Readings ${s.count ?? "—"} · Mean ${s.mean ?? "—"} mg/dL · Low–high ${s.min ?? "—"}\u2013${s.max ?? "—"} · TIR ${day.tirPercent}%`,
+        `Readings ${s.count ?? "—"} · Mean ${s.mean ?? "—"} mg/dL · Low–high ${formatGlucoseReadingMgdl(s.min)}\u2013${formatGlucoseReadingMgdl(s.max)} · TIR ${day.tirPercent}%`,
         { size: 7.5, color: MUTED }
       )
     );

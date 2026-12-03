@@ -7,7 +7,7 @@ import { getMealSlotLabel } from "@/lib/mealSlot";
 import { useMealModelResolution, entrySpeedFactorFromResolution, deriveSpeedClass } from "@/hooks/useMealModelResolution";
 import MealProjectionChart from "./MealProjectionChart";
 import MealEditOverlay from "./MealEditOverlay";
-import { formatGlucose, glucoseUnitLabel } from "@/lib/glucoseUnits";
+import { formatGlucoseReading, glucoseReadingUnit } from "@/lib/glucoseUnits";
 
 const RESCUE_COLOR = "#8a6db8";
 const PALETTE = {
@@ -186,7 +186,7 @@ export default function MealReviewContent({ mealInsight, monitoringStatus, gluco
         <div className="mt-4 flex items-center gap-2">
           <span className="h-2 w-2 rounded-full" style={{ background: PALETTE.green }} />
           <span className="text-[14px]" style={{ color: PALETTE.ink }}>
-            {formatGlucose(glucoseNow)} {glucoseUnitLabel()}{trendLabel ? `, ${trendLabel}` : ""}
+            {formatGlucoseReading(glucoseNow)} {glucoseReadingUnit(glucoseNow)}{trendLabel ? `, ${trendLabel}` : ""}
           </span>
         </div>
       )}

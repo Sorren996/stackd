@@ -4,15 +4,22 @@
 // and never prescribes a dose.
 
 import { format } from "date-fns";
+import { formatGlucoseReading } from "@/lib/glucoseUnits";
 
 function formatUnits(units) {
   if (!Number.isFinite(units) || units <= 0) return "0u";
   return units % 1 === 0 ? `${units}u` : `${units.toFixed(1)}u`;
 }
 
-function formatGlucose(value) {
-  if (!Number.isFinite(value)) return null;
-  return Math.round(value);
+// The number is kept for the comparisons below; the words a person reads always
+// come from the shared formatter, so a LOW is never printed as 39.
+function readingNumber(value) {
+  return Number.isFinite(value) ? Math.round(value) : null;
+}
+
+function readingPhrase(value) {
+  const text = formatGlucoseReading(value);
+  return text === "LOW" || text === "HIGH" ? text : `${text} mg/dL`;
 }
 
 function trendLabel(trend) {
@@ -44,33 +51,33 @@ function carbDiffLine(currentCarbs, historicalCarbs) {
 }
 
 function outcomeLine(analysis) {
-  const start = formatGlucose(analysis.starting_glucose);
-  const peak = formatGlucose(analysis.peak_glucose);
-  const low = formatGlucose(analysis.lowest_glucose);
-  const end = formatGlucose(analysis.glucose_at_4_hours);
+  const start = readingNumber(analysis.starting_glucose);
+  const peak = readingNumber(analysis.peak_glucose);
+  const low = readingNumber(analysis.lowest_glucose);
+  const end = readingNumber(analysis.glucose_at_4_hours);
   const classification = analysis.outcome_classification;
 
   switch (classification) {
     case "well_supported":
       if (end != null && start != null && Math.abs(end - start) <= 25) {
-        return `Glucose peaked at ${peak} and was back near ${end} about four hours later. That amount appeared to cover the meal reasonably well.`;
+        return `Glucose peaked at ${readingPhrase(peak)} and was back near ${readingPhrase(end)} about four hours later. That amount appeared to cover the meal reasonably well.`;
       }
-      return `Glucose peaked at ${peak} and settled to ${end} about four hours later. That amount appeared to cover the meal reasonably well.`;
+      return `Glucose peaked at ${readingPhrase(peak)} and settled to ${readingPhrase(end)} about four hours later. That amount appeared to cover the meal reasonably well.`;
 
     case "may_need_more":
-      return `Glucose was still ${end} mg/dL four hours after the meal, so the meal may have needed additional support that day.`;
+      return `Glucose was still ${readingPhrase(end)} four hours after the meal, so the meal may have needed additional support that day.`;
 
     case "may_have_more_than_needed":
       if (analysis.rescue_carbs > 0) {
-        return `Glucose later fell to ${low}, and you logged ${Math.round(analysis.rescue_carbs)}g of rescue carbs. The total support may have been more than the meal required that day.`;
+        return `Glucose later fell to ${readingPhrase(low)}, and you logged ${Math.round(analysis.rescue_carbs)}g of rescue carbs. The total support may have been more than the meal required that day.`;
       }
-      return `Glucose later fell to ${low}. The total support may have been more than the meal required that day.`;
+      return `Glucose later fell to ${readingPhrase(low)}. The total support may have been more than the meal required that day.`;
 
     case "mixed_or_delayed":
       if (analysis.high_protein_fat) {
         return `Glucose stayed fairly steady early but rose later. This may have been a delayed response from the meal's fat and protein.`;
       }
-      return `Glucose rose to ${peak} and later fell to ${low}, so the response was mixed and a little harder to read.`;
+      return `Glucose rose to ${readingPhrase(peak)} and later fell to ${readingPhrase(low)}, so the response was mixed and a little harder to read.`;
 
     default:
       return `Several factors affected this response, so the result is difficult to interpret.`;
@@ -106,12 +113,12 @@ function insulinLine(analysis) {
 }
 
 function startTrendIntro(analysis) {
-  const start = formatGlucose(analysis.starting_glucose);
+  const start = readingNumber(analysis.starting_glucose);
   const trend = analysis.starting_trend;
   if (start == null) return "At that meal,";
   const trendWord = trendLabel(trend);
-  if (trend === "steady" || trend === "unknown") return `while glucose was ${start} and ${trendWord}`;
-  return `while glucose was ${start} and ${trendWord}`;
+  if (trend === "steady" || trend === "unknown") return `while glucose was ${readingPhrase(start)} and ${trendWord}`;
+  return `while glucose was ${readingPhrase(start)} and ${trendWord}`;
 }
 
 function confoundingLine(analysis) {
@@ -153,7 +160,6 @@ export function buildMealMemorySummary(currentMeal, match) {
   const when = relativeTime(analysis.meal_time);
   const name = analysis.meal_name_original || "a similar meal";
   const carbs = Math.round(analysis.carbs_logged);
-  const start = formatGlucose(analysis.starting_glucose);
 
   const parts = [];
 

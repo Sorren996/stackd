@@ -2,10 +2,28 @@
 export default function updateGlucoseTicker(root, value, animate = false) {
   if (!root) return;
   const text = String(value ?? ''), previous = root.dataset.value ?? '';
-  const slide = animate && previous.length === text.length && Number.isFinite(Number(text))
+  // LOW and HIGH are words, not digits. They swap in place, never rolling, and
+  // they keep the hero's own type treatment and its 3ch footprint, so the card
+  // does not resize when a reading goes out of the reported range.
+  if (/[A-Za-z]/.test(text)) {
+    if (text === previous) return;
+    root.getAnimations({ subtree: true }).forEach(animation => animation.cancel());
+    root.dataset.value = text;
+    root.textContent = '';
+    const word = document.createElement('span');
+    word.style.cssText = 'display:inline-block;white-space:nowrap;font-variant-numeric:tabular-nums';
+    word.textContent = text;
+    root.append(word);
+    return;
+  }
+  const slide = animate && !/[A-Za-z]/.test(previous)
+    && previous.length === text.length && Number.isFinite(Number(text))
     && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (!slide) root.getAnimations({ subtree: true }).forEach(animation => animation.cancel());
   if (text === previous) return;
+  // A word can only have been replaced by a number (or the reverse): the
+  // rails are rebuilt rather than rolled.
+  if (/[A-Za-z]/.test(previous)) { root.textContent = ''; }
   root.dataset.value = text;
   // One coin flip per update, shared by every digit and its parked glyph.
   const rollUp = animate && Math.random() < 0.5;

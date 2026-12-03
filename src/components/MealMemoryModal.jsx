@@ -6,7 +6,7 @@ import { format } from "date-fns";
 import { buildMealMemorySummary, buildAggregateSummary } from "@/lib/mealMemorySummary";
 import { submitMatchFeedback, confoundingLabels, OUTCOME_LABELS } from "@/lib/mealMemory";
 import { useIsLightTheme } from "@/lib/theme";
-import { formatGlucose, glucoseUnitLabel } from "@/lib/glucoseUnits";
+import { formatGlucoseReading, glucoseReadingUnit } from "@/lib/glucoseUnits";
 
 const TREND_ICON = { rising: TrendingUp, falling: TrendingDown, steady: Minus, unknown: Minus };
 
@@ -193,7 +193,7 @@ export default function MealMemoryModal({ open, match, currentMeal, onContinue, 
                       label="Starting glucose"
                       value={
                         Number.isFinite(analysis.starting_glucose)
-                          ? `${formatGlucose(analysis.starting_glucose)} ${glucoseUnitLabel()}, ${analysis.starting_trend || "steady"}`
+                          ? `${formatGlucoseReading(analysis.starting_glucose)} ${glucoseReadingUnit(analysis.starting_glucose)}, ${analysis.starting_trend || "steady"}`
                           : "Not available"
                       }
                     />
@@ -201,17 +201,17 @@ export default function MealMemoryModal({ open, match, currentMeal, onContinue, 
                       label="Peak glucose"
                       value={
                         Number.isFinite(analysis.peak_glucose)
-                          ? `${formatGlucose(analysis.peak_glucose)} ${glucoseUnitLabel()}${peakDelayLabel ? `, ${peakDelayLabel}` : ""}`
+                          ? `${formatGlucoseReading(analysis.peak_glucose)} ${glucoseReadingUnit(analysis.peak_glucose)}${peakDelayLabel ? `, ${peakDelayLabel}` : ""}`
                           : "Not available"
                       }
                     />
                     <DetailRow
                       label="Lowest glucose"
-                      value={Number.isFinite(analysis.lowest_glucose) ? `${formatGlucose(analysis.lowest_glucose)} ${glucoseUnitLabel()}` : "Not available"}
+                      value={Number.isFinite(analysis.lowest_glucose) ? `${formatGlucoseReading(analysis.lowest_glucose)} ${glucoseReadingUnit(analysis.lowest_glucose)}` : "Not available"}
                     />
                     <DetailRow
                       label="Glucose at 4h"
-                      value={Number.isFinite(analysis.glucose_at_4_hours) ? `${formatGlucose(analysis.glucose_at_4_hours)} ${glucoseUnitLabel()}` : "Not available"}
+                      value={Number.isFinite(analysis.glucose_at_4_hours) ? `${formatGlucoseReading(analysis.glucose_at_4_hours)} ${glucoseReadingUnit(analysis.glucose_at_4_hours)}` : "Not available"}
                     />
                     <DetailRow label="Time in range" value={`${analysis.time_in_user_range ?? 0}%`} />
                     <DetailRow
