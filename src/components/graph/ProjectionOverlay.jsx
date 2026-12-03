@@ -1,8 +1,9 @@
-// Passive glucose trace. Native scrolling moves the viewport; the centre time
-// picks the reading the marker represents, and the marker is then drawn at that
-// reading's own x and value, so it can never float over a gap. The header names
-// that reading and the strip names real forecast points. Neither the measured
-// line nor the forecast captures gestures.
+// Passive glucose trace. Native scrolling moves the viewport and the dot rides
+// the centre of it, gliding along the very cubic the line is drawn from. Where
+// no line exists (a genuine gap) it settles onto the nearest real reading, and
+// eases back onto the line when the gap ends. The header only ever names a real
+// reading, never a value between two. Neither the line nor the forecast captures
+// gestures.
 import { useCallback, useLayoutEffect, useRef } from "react";
 import { nearestEntry, snapToReading, FORECAST_KIND } from "@/lib/graphScrub";
 import { monotoneXPath, monotoneXValue } from "@/lib/monotonePath";
@@ -87,24 +88,51 @@ export default function ProjectionOverlay({
   const lowerPath = monotoneXPath([...bandPoints].reverse().map((p) => ({ x: xOf(p.time), y: bandY(p === anchor ? plotOf(p) : p.lower) })));
   const bandPath = bandPoints.length > 1 ? `${upperPath} ${lowerPath.replace(/^M/, "L")} Z` : "";
 
-  // Native scrolling alone drives the selection; nothing here writes a scroll
-  // position. In history the marker only ever represents a real reading, so it
-  // sits at that reading's own x and value — never on the smoothed path, never
-  // between two points, never inside a gap. In the future it rides the drawn
-  // forecast line, and the strip names the model point nearest the centre.
+  // Native scrolling alone drives the dot; nothing here writes a scroll
+  // position. On the line it rides the centre and takes its height from the very
+  // cubic the path is drawn from, so it glides with the reading and sits exactly
+  // on the trace. Where there is no line to ride it settles onto the nearest real
+  // reading, and eases back onto the line when the gap ends. Only a real reading
+  // is ever reported, so the header never shows an invented value.
   useLayoutEffect(() => {
     const el = scrollContainerRef?.current;
     const readings = entries.filter((entry) => entry.kind !== FORECAST_KIND);
     const forecasts = entries.filter((entry) => entry.kind === FORECAST_KIND);
-    const futureRun = anchor ? [anchor, ...forecasts] : [];
+    const runs = [];
+    readings.forEach((entry) => { (runs[entry.run ?? 0] ||= []).push(entry); });
+    // The line's own geometry, in the same order and with the same filter the
+    // path applies, so sampling it can never disagree with what is drawn.
+    const geometryOf = (points) => points
+      .map((point) => ({ x: xOf(point.time), y: yOf(plotOf(point)) }))
+      .filter((point) => Number.isFinite(point.x) && Number.isFinite(point.y));
+    const runGeometry = runs.map((run) => geometryOf(run || []));
+    const futureGeometry = geometryOf(anchor ? [anchor, ...forecasts] : []);
     const selectionIndices = new Map(entries.map((entry, index) => [entry, index]));
-    const futureGeometry = futureRun.map(p => ({ x: xOf(p.time), y: yOf(plotOf(p)) }));
-    let frame = null;
-    const update = (scrolling = false) => {
+
+    // Leaving the line and returning to it takes this long, eased out, so a jump
+    // reads as a settle rather than a teleport.
+    const SETTLE_MS = 160;
+    const settle = (progress) => 1 - Math.pow(1 - Math.min(1, Math.max(0, progress)), 3);
+
+    let shown = null;      // where the dot is painted, in the chart's own pixels
+    let from = null;       // where the current settle started
+    let settleAt = 0;      // when it started
+    let targetKey = null;  // identity of the position being aimed at
+    let reported = null;   // last selection published, so a still dot stays quiet
+    let rafId = null;
+
+    // Where the dot wants to be, and the real reading the header names.
+    const aim = () => {
       const centreX = el ? el.scrollLeft + el.clientWidth / 2 : xOf(anchor?.time);
       const centreTime = anchor && Math.abs(centreX - xOf(anchor.time)) <= 0.5
         ? anchor.time : domainStart + centreX / chartWidth * totalMs;
       const future = Boolean(anchor) && centreTime > anchor.time && forecasts.length > 0;
+      if (future) {
+        const y = monotoneXValue(futureGeometry, centreX);
+        if (y != null) {
+          return { x: centreX, y, key: "line", centreTime, entry: nearestEntry(forecasts, centreTime) };
+        }
+      }
       // A reading counts as on screen only when its own x is inside the view.
       const visibleFrom = el ? el.scrollLeft - 0.5 : -Infinity;
       const visibleTo = el ? el.scrollLeft + el.clientWidth + 0.5 : Infinity;
@@ -112,41 +140,83 @@ export default function ProjectionOverlay({
         const x = xOf(entry.time);
         return x >= visibleFrom && x <= visibleTo;
       };
-      const selected = future
-        ? nearestEntry(forecasts, centreTime)
-        : snapToReading(readings, centreTime, { isVisible });
-      // The dot's own position: a real reading's x and value, or the centre on
-      // the forecast line while the future is on screen.
-      const markerX = future ? centreX : selected ? xOf(selected.time) : null;
-      const markerY = future
-        ? monotoneXValue(futureGeometry, centreX) ?? (selected ? yOf(plotOf(selected)) : null)
-        : selected ? yOf(plotOf(selected)) : null;
-      const placed = markerX != null && markerY != null;
+      // A stretch the line actually covers: ride that same smoothed geometry.
+      const runIndex = runs.findIndex((run) => run && run.length
+        && centreTime >= run[0].time && centreTime <= run[run.length - 1].time);
+      if (runIndex >= 0) {
+        const y = monotoneXValue(runGeometry[runIndex], centreX);
+        if (y != null) {
+          return { x: centreX, y, key: "line", centreTime, entry: snapToReading(readings, centreTime, { isVisible }) };
+        }
+      }
+      // Nothing drawn here: rest on the nearest real reading rather than in
+      // empty space.
+      const entry = snapToReading(readings, centreTime, { isVisible });
+      if (!entry) return null;
+      return { x: xOf(entry.time), y: yOf(plotOf(entry)), key: `reading:${entry.time}`, centreTime, entry };
+    };
+
+    // One transform write per frame, no React state: the chart itself never
+    // re-renders while the viewport moves.
+    const paint = (now) => {
+      const goal = aim();
+      if (!goal) {
+        if (markerRef.current) markerRef.current.style.display = "none";
+        if (scaleMarkRef.current) scaleMarkRef.current.style.display = "none";
+        if (reported) {
+          reported = null;
+          reportRef.current?.(null);
+        }
+        return false;
+      }
+      if (goal.key !== targetKey) {
+        // A new place to be: settle there from wherever the dot is now.
+        from = shown ? { ...shown } : { x: goal.x, y: goal.y };
+        settleAt = now;
+        targetKey = goal.key;
+      }
+      const progress = from ? settle((now - settleAt) / SETTLE_MS) : 1;
+      shown = from && progress < 1
+        ? { x: from.x + (goal.x - from.x) * progress, y: from.y + (goal.y - from.y) * progress }
+        : { x: goal.x, y: goal.y };
       // A reading the sensor reported as LOW or HIGH rests on the boundary
       // line, so the marker itself says which side of the scale it is on.
-      const scaleState = selected?.qualifier === "low" || Number(selected?.value) < 40 ? "low"
-        : selected?.qualifier === "high" || Number(selected?.value) > 400 ? "high" : null;
+      const scaleState = goal.entry?.qualifier === "low" || Number(goal.entry?.value) < 40 ? "low"
+        : goal.entry?.qualifier === "high" || Number(goal.entry?.value) > 400 ? "high" : null;
       if (markerRef.current) {
-        markerRef.current.style.display = placed ? "" : "none";
-        if (placed) markerRef.current.setAttribute("transform", `translate(${markerX} ${markerY})`);
+        markerRef.current.style.display = "";
+        markerRef.current.setAttribute("transform", `translate(${shown.x} ${shown.y})`);
       }
       if (scaleMarkRef.current) {
         scaleMarkRef.current.style.display = scaleState ? "" : "none";
         scaleMarkRef.current.setAttribute("transform", scaleState === "low" ? "scale(1 -1)" : "");
       }
-      // Report centreTime on every frame, even between two sample identities,
-      // so zoom anchoring and the marker always share the exact centre.
-      reportRef.current?.(selected ? { ...selected, centreTime, selectionIndex: selectionIndices.get(selected) } : null, { scrolling });
+      // Report the reading the dot rests on — its own value, its own time, so
+      // the header and its age stay honest — plus the exact centre for zoom
+      // anchoring. Only when it changes, so a still dot publishes nothing.
+      const signature = `${goal.key}|${goal.entry?.time ?? ""}|${Math.round(goal.centreTime)}`;
+      if (signature !== reported) {
+        reported = signature;
+        reportRef.current?.(goal.entry
+          ? { ...goal.entry, centreTime: goal.centreTime, selectionIndex: selectionIndices.get(goal.entry) }
+          : null);
+      }
+      return progress < 1;
     };
-    const onScroll = () => {
-      if (frame !== null) return;
-      frame = requestAnimationFrame(() => { frame = null; update(true); });
+
+    const frame = (now) => {
+      rafId = null;
+      if (paint(now)) rafId = requestAnimationFrame(frame);
     };
-    update();
-    el?.addEventListener("scroll", onScroll, { passive: true });
+    const schedule = () => {
+      if (rafId === null) rafId = requestAnimationFrame(frame);
+    };
+
+    paint(performance.now());
+    el?.addEventListener("scroll", schedule, { passive: true });
     return () => {
-      el?.removeEventListener("scroll", onScroll);
-      if (frame !== null) cancelAnimationFrame(frame);
+      el?.removeEventListener("scroll", schedule);
+      if (rafId !== null) cancelAnimationFrame(rafId);
     };
   }, [entries, anchor, domainStart, totalMs, chartWidth, xOf, yOf, scrollContainerRef, resetSignal]);
 
