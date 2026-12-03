@@ -57,7 +57,18 @@ import GlucoseTicker from "@/components/graph/GlucoseTicker";
 import HairlineSection from "@/components/editorial/HairlineSection";
 import CardErrorBoundary from "@/components/CardErrorBoundary";
 import { format } from "date-fns";
-import { formatGlucose, glucoseUnitLabel, isMmolMode, formatGlucoseAbsDelta, glucoseDeltaUnit } from "@/lib/glucoseUnits";
+import {
+  formatGlucose, glucoseUnitLabel, isMmolMode, formatGlucoseAbsDelta, glucoseDeltaUnit,
+  formatGlucoseReading, glucoseReadingUnit, glucoseReadingSpoken, glucoseReadingState,
+} from "@/lib/glucoseUnits";
+
+// A reading as one phrase: "133 mg/dL", or just "LOW" — the unit is meaningless
+// for a reading the sensor reported as LOW or HIGH.
+const readingPhrase = (value) => {
+  const text = formatGlucoseReading(value);
+  const unit = glucoseReadingUnit(value);
+  return unit ? `${text} ${unit}` : text;
+};
 import {
   buildMealEventGroups,
   getEntryTime,
@@ -504,11 +515,11 @@ function computeMealAlignmentInsight(doses, carbEntries, glucoseReadings, latest
     // In range now.
     else if (latestIsAfterMeal && latestInRange) {
       const startPart = correctionGlucoseAvailable ?
-      `Started at ${formatGlucose(glucoseValue)} ${glucoseUnitLabel()}` :
+      `Started at ${readingPhrase(glucoseValue)}` :
       "Started this meal";
       outcomeAssessment = {
         label: "In range",
-        message: `${startPart}, now at ${formatGlucose(latestGlucoseValue)} ${glucoseUnitLabel()}. ${formatRemainingUnits(activeIOB)} still active.`,
+        message: `${startPart}, now at ${readingPhrase(latestGlucoseValue)}. ${formatRemainingUnits(activeIOB)} still active.`,
         color: "#4d5742"
       };
       value = "In range";
@@ -519,7 +530,7 @@ function computeMealAlignmentInsight(doses, carbEntries, glucoseReadings, latest
     else if (latestIsAfterMeal && latestLow) {
       outcomeAssessment = {
         label: "Below range",
-        message: `Glucose is at ${formatGlucose(latestGlucoseValue)} ${glucoseUnitLabel()}, below your range. ${formatRemainingUnits(activeIOB)} still active.`,
+        message: `Glucose is at ${readingPhrase(latestGlucoseValue)}, below your range. ${formatRemainingUnits(activeIOB)} still active.`,
         color: "#9c3f2e"
       };
       value = "Below range";
@@ -530,7 +541,7 @@ function computeMealAlignmentInsight(doses, carbEntries, glucoseReadings, latest
     else if (latestIsAfterMeal && latestHigh) {
       outcomeAssessment = {
         label: "Above range",
-        message: `Glucose is at ${formatGlucose(latestGlucoseValue)} ${glucoseUnitLabel()}, above your range. ${formatRemainingUnits(activeIOB)} still active.`,
+        message: `Glucose is at ${readingPhrase(latestGlucoseValue)}, above your range. ${formatRemainingUnits(activeIOB)} still active.`,
         color: "#8a5a12"
       };
       value = "Above range";
@@ -1084,7 +1095,10 @@ export default function ActiveInsulinBanner({ doses = [], latestGlucose, liveRea
   // string length changes (99 → 100, or a switch to mmol/L).
   const heroTickerRef = useRef(null);
   const heroReadingKeyRef = useRef(null);
-  const heroNumberText = glucoseValue != null ? formatGlucose(glucoseValue) : "-";
+  const heroReadingState = glucoseReadingState(glucoseValue, latestGlucose?.value_qualifier);
+  const heroNumberText = glucoseValue != null
+    ? formatGlucoseReading(glucoseValue, latestGlucose?.value_qualifier)
+    : "-";
   const heroReadingKey = latestGlucose?.id || latestGlucose?.recorded_at || null;
   useEffect(() => {
     const ticker = heroTickerRef.current;
@@ -1092,8 +1106,9 @@ export default function ActiveInsulinBanner({ doses = [], latestGlucose, liveRea
     const previousKey = heroReadingKeyRef.current;
     heroReadingKeyRef.current = heroReadingKey;
     const isNewReading = previousKey != null && heroReadingKey != null && previousKey !== heroReadingKey;
-    ticker.setValue(heroNumberText, isNewReading && !statusCopyStale);
-  }, [heroReadingKey, heroNumberText, statusCopyStale]);
+    // LOW and HIGH swap instantly: a word is not a digit rolling over.
+    ticker.setValue(heroNumberText, isNewReading && !statusCopyStale && heroReadingState === null);
+  }, [heroReadingKey, heroNumberText, statusCopyStale, heroReadingState]);
 
   const glucoseZone = getCurrentGlucoseZone(glucoseValue, targetLow, targetHigh, statusCopyStale);
   // The same resolved pair drives the icon, accessible label and zone line.
@@ -1172,7 +1187,7 @@ export default function ActiveInsulinBanner({ doses = [], latestGlucose, liveRea
                   assistive technology and carry no live region, so a screen
                   reader hears "119 mg/dL" rather than every frame. */}
               <span className="sr-only">
-                {glucoseValue != null ? `${heroNumberText} ${glucoseUnitLabel()}` : heroNumberText}
+                {glucoseValue != null ? glucoseReadingSpoken(glucoseValue, latestGlucose?.value_qualifier) : heroNumberText}
               </span>
               {/* The anchor class and style sit on the ticker's own wrapper, so
                   the digits inherit the hero's type exactly. The zero-width
@@ -1187,7 +1202,7 @@ export default function ActiveInsulinBanner({ doses = [], latestGlucose, liveRea
               </span>
             </>
           )}
-          unit={glucoseUnitLabel()}
+          unit={glucoseReadingUnit(glucoseValue, latestGlucose?.value_qualifier)}
           caption={statusCopyStale ? (latestGlucose ? 'Last known reading' : 'Reading unavailable') : rangeCardLabel}
           trendIcon={!statusCopyStale && glucoseValue != null && trend ? <TrendMark trend={trend} /> : null}
           trendColor={inRange ? "#3f3830" : glucoseColor}

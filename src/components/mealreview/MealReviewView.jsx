@@ -6,7 +6,7 @@ import MealAccordionRow from "./MealAccordionRow";
 import MealReviewAtAGlance from "@/components/rightnow/MealReviewAtAGlance";
 import { MR } from "./mealReviewTheme";
 import { analyzeGlucoseResponse } from "@/lib/mealGlucoseResponse";
-import { formatGlucose, glucoseUnitLabel } from "@/lib/glucoseUnits";
+import { formatGlucose, glucoseUnitLabel, formatGlucoseReading, glucoseReadingUnit } from "@/lib/glucoseUnits";
 import { formatReadingAge } from "@/lib/glucoseStaleness";
 import { markMealReviewOpened } from "@/lib/mealReviewState";
 
@@ -174,8 +174,8 @@ export default function MealReviewView({ meals = null, mealInsight = null, gluco
   const glucoseNow = primary?.latestGlucose ?? primary?.startGlucose ?? null;
   const reading = Number.isFinite(glucoseNow)
     ? {
-        value: formatGlucose(glucoseNow),
-        unit: glucoseUnitLabel(),
+        value: formatGlucoseReading(glucoseNow),
+        unit: glucoseReadingUnit(glucoseNow),
         trend: showDirection ? trendPhrase : null,
         freshness: latestReadingTime != null ? formatReadingAge(latestReadingTime) : null,
       }
@@ -206,7 +206,7 @@ export default function MealReviewView({ meals = null, mealInsight = null, gluco
   if (singleMeal && Number.isFinite(primary.peakOutcome) && Number.isFinite(analysis.timeToPeakMin)) {
     stats.push({
       label: "Peak",
-      value: `${formatGlucose(primary.peakOutcome)} · ${formatSpanWords(analysis.timeToPeakMin)} after this meal`,
+      value: `${formatGlucoseReading(primary.peakOutcome)} · ${formatSpanWords(analysis.timeToPeakMin)} after this meal`,
     });
   }
 

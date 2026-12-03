@@ -222,8 +222,10 @@ export async function syncApiForConnection(
     let oldestSystemTime: Date | null = null;
 
     for (const rec of records) {
-      const value = rec.value ?? rec.glucoseValue;
-      if (value == null) {
+      // LOW and HIGH arrive as a word on some responses and as a numeric
+      // sentinel on others; both store the boundary with its qualifier.
+      const qualified = qualifySourceReading(rec.value ?? rec.glucoseValue);
+      if (!qualified) {
         diag.records_rejected++;
         continue;
       }
@@ -259,7 +261,8 @@ export async function syncApiForConnection(
 
       toCreate.push({
         user_id: owner,
-        value,
+        value: qualified.value,
+        value_qualifier: qualified.qualifier,
         recorded_at: dt.toISOString(),
         source: "dexcom",
         trend: rec.trend || null,

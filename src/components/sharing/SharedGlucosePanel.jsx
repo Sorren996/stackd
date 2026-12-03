@@ -1,6 +1,7 @@
 import TrendArrow from "@/components/glucose/TrendArrow";
 import { STALE_READING_MINUTES } from '@/lib/glucoseStaleness';
 import { resolveGlucoseTrend } from "@/lib/glucoseTrend";
+import { formatGlucoseReading, glucoseReadingUnit, glucoseReadingSpoken } from "@/lib/glucoseUnits";
 import { computeSharedDailyBalance } from "@/lib/sharing/sharedDailyBalance";
 import { describeProjectionReason, describeReadingAge, describeZone } from "@/lib/sharing/sharingCopy";
 
@@ -61,10 +62,11 @@ export default function SharedGlucosePanel({ glucose, reason, now = Date.now(), 
     <div className="space-y-3">
       <div className="flex items-baseline gap-2">
         <span className="text-[30px] tabular-nums" style={{ color: "#3a2f28", fontWeight: 300, lineHeight: 1.05, letterSpacing: "-0.02em" }}>
-          {latest ? Math.round(latest.value) : "—"}
+          {latest ? formatGlucoseReading(latest.value, latest.value_qualifier) : "—"}
+          {latest && <span className="sr-only">{glucoseReadingSpoken(latest.value, latest.value_qualifier)}</span>}
         </span>
         <span className="text-xs font-normal" style={{ color: "#7a6b5d" }}>
-          mg/dL
+          {latest ? glucoseReadingUnit(latest.value, latest.value_qualifier) : "mg/dL"}
         </span>
         {/* The direction is written out below, so the arrow itself is
             decorative when one exists; with no direction it announces that

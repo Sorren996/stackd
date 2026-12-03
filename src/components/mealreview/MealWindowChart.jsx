@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { formatGlucose } from "@/lib/glucoseUnits";
+import { formatGlucose, formatGlucoseReading } from "@/lib/glucoseUnits";
 import { buildGlucoseSegments } from "@/lib/glucoseSeries";
 import { monotoneXPath } from "@/lib/monotonePath";
 import { MR } from "./mealReviewTheme";
@@ -149,13 +149,13 @@ export default function MealWindowChart({
   });
 
   const highCaption = highPoint
-    ? `${peakMode === "highest" ? "Highest so far" : "Peak"} ${formatGlucose(highPoint.value)}${
+    ? `${peakMode === "highest" ? "Highest so far" : "Peak"} ${formatGlucoseReading(highPoint.value)}${
         Number.isFinite(timeToPeakMin) ? ` · ${Math.round(timeToPeakMin)} min` : ""
       }`
     : null;
 
-  const startLabelText = Number.isFinite(startValue) ? formatGlucose(startValue) : null;
-  const nowLabelText = formatGlucose(lastPoint.value);
+  const startLabelText = Number.isFinite(startValue) ? formatGlucoseReading(startValue) : null;
+  const nowLabelText = formatGlucoseReading(lastPoint.value);
   const nowLabelX = Math.min(Math.max(x(lastPoint.time), 22), W - 22);
   const nowLabelY = Math.max(y(lastPoint.value) - 11, PAD_T + 8);
   // The current value sits in a cream pill so it stays readable wherever the

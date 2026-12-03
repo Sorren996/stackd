@@ -157,7 +157,11 @@ export function buildGlucoseSegments(points, { maxGapMs = GLUCOSE_GAP_BREAK_MS }
   const gap = Number.isFinite(maxGapMs) && maxGapMs > 0 ? maxGapMs : GLUCOSE_GAP_BREAK_MS;
 
   const sorted = (Array.isArray(points) ? points : [])
-    .map((point) => ({ time: Number(point?.time), value: Number(point?.value ?? point?.glucose) }))
+    .map((point) => ({
+      time: Number(point?.time),
+      value: Number(point?.value ?? point?.glucose),
+      qualifier: point?.qualifier ?? null,
+    }))
     .filter((point) => Number.isFinite(point.time) && Number.isFinite(point.value))
     .sort((a, b) => a.time - b.time);
 

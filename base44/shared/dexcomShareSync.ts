@@ -339,11 +339,15 @@ export async function syncShareForConnection(
     let parseError: string | null = null;
 
     for (const rec of records) {
-      const value = rec.Value ?? rec.value;
-      if (value == null || !Number.isFinite(Number(value))) {
+      // A LOW or HIGH reading arrives as a word on some paths and as a numeric
+      // sentinel on others. Both become the boundary plus its qualifier, so the
+      // boundary is stored for continuity but never shown as a measurement.
+      const qualified = qualifySourceReading(rec.Value ?? rec.value);
+      if (!qualified) {
         diag.records_rejected++;
         continue;
       }
+      const value = qualified.value;
 
       const dt = parseShareTimestamp(rec.DT || rec.ST || rec.WT);
       if (!dt || Number.isNaN(dt.getTime())) {
@@ -376,7 +380,8 @@ export async function syncShareForConnection(
 
       toCreate.push({
         user_id: owner,
-        value: Number(value),
+        value,
+        value_qualifier: qualified.qualifier,
         recorded_at: dt.toISOString(),
         source: "dexcom_share",
         trend,
@@ -384,7 +389,7 @@ export async function syncShareForConnection(
 
       if (!latestTime || ts > latestTime) {
         latestTime = ts;
-        latestValue = Number(value);
+        latestValue = value;
         latestTrend = trend;
       }
 

@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { motion } from "framer-motion";
 import { getGlucoseColor, getGlucoseStatusLabel } from "@/lib/glucoseStatus";
-import { formatGlucose, glucoseUnitLabel } from "@/lib/glucoseUnits";
+import { formatGlucoseReading, glucoseReadingUnit } from "@/lib/glucoseUnits";
 
 function readTargetRange() {
   if (typeof window === "undefined") return { low: 70, high: 180 };
@@ -54,7 +54,9 @@ export default function GlucoseCard({ reading, onDelete, locked = false }) {
         <p className="text-sm font-semibold" style={{ color: "#f7f1e8" }}>{eventLabel}</p>
         <p className="text-xs mt-0.5" style={{ color: "#eef2e9" }}>{timeAgo}, {format(new Date(reading.recorded_at), "h:mm a")}</p>
         <p className="text-xs mt-1.5 font-semibold" style={{ color }}>
-          {formatGlucose(value)} {glucoseUnitLabel()}, {statusLabel}
+          {formatGlucoseReading(value, reading.value_qualifier)}{" "}
+          {glucoseReadingUnit(value, reading.value_qualifier)}
+          {glucoseReadingUnit(value, reading.value_qualifier) ? "," : " ·"} {statusLabel}
         </p>
         {reading.notes && <p className="text-xs mt-1 italic" style={{ color: "#eef2e9" }}>{reading.notes}</p>}
         {locked && (
@@ -75,7 +77,8 @@ export default function GlucoseCard({ reading, onDelete, locked = false }) {
           <AlertDialogHeader>
             <AlertDialogTitle className="text-[hsl(var(--popover))]">Remove this check-in?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will gently remove the {formatGlucose(value)} {glucoseUnitLabel()} reading from your history.
+              This will gently remove the {formatGlucoseReading(value, reading.value_qualifier)}{" "}
+              {glucoseReadingUnit(value, reading.value_qualifier)} reading from your history.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

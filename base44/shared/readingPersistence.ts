@@ -84,7 +84,7 @@ async function persistReadings({sr,ownerId,rows}): Promise<UpsertResult> {
   }
 
   const toCreate: any[] = [];
-  const toUpdate: { id: string; value: number; trend: string | null }[] = [];
+  const toUpdate: { id: string; value: number; trend: string | null; value_qualifier?: string | null }[] = [];
 
   for (const row of batch) {
     const moment = momentOf(row.recorded_at) as number;
@@ -96,13 +96,16 @@ async function persistReadings({sr,ownerId,rows}): Promise<UpsertResult> {
     }
     if (found.source !== 'system' && row.source === 'system') continue;
     if (found.source === 'system' && row.source !== 'system') {
-      toUpdate.push({ id: found.id, value: Number(row.value), trend: row.trend ?? null, source: row.source } as any);
+      toUpdate.push({ id: found.id, value: Number(row.value), trend: row.trend ?? null,
+        value_qualifier: row.value_qualifier ?? null, source: row.source } as any);
       continue;
     }
     const sameValue = Number(found.value) === Number(row.value);
     const sameTrend = (row.trend ?? null) === (found.trend ?? null);
-    if (!sameValue || !sameTrend) {
-      toUpdate.push({ id: found.id, value: Number(row.value), trend: row.trend ?? null });
+    const sameQualifier = (row.value_qualifier ?? null) === (found.value_qualifier ?? null);
+    if (!sameValue || !sameTrend || !sameQualifier) {
+      toUpdate.push({ id: found.id, value: Number(row.value), trend: row.trend ?? null,
+        value_qualifier: row.value_qualifier ?? null });
     }
   }
 
@@ -118,6 +121,7 @@ async function persistReadings({sr,ownerId,rows}): Promise<UpsertResult> {
     const updates = await Promise.allSettled(
       toUpdate.map((row) =>
         sr.entities.GlucoseReading.update(row.id, { value: row.value, trend: row.trend,
+          value_qualifier: row.value_qualifier ?? null,
           ...((row as any).source ? {source: (row as any).source} : {}) })
       )
     );

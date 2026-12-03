@@ -3,7 +3,7 @@ import InfoPopover from "@/components/graph/InfoPopover";
 import { getInsulinProfile, isBasalInsulinType } from "@/lib/insulinPharmacology";
 import { formatRemaining } from "@/lib/remainingInsulin";
 import { basalStatusLine } from "@/lib/basalStatusLine";
-import { formatGlucose, glucoseUnitLabel } from "@/lib/glucoseUnits";
+import { formatGlucoseReading, glucoseReadingUnit } from "@/lib/glucoseUnits";
 
 const FINISHED_DOSE_DOT = "#b8aea0";
 const GLUCOSE_RUST = "#8C4A28";
@@ -191,9 +191,9 @@ export default function ChartLogPopover({
         }}
       />
     );
-    valueText = formatGlucose(item?.value);
+    valueText = formatGlucoseReading(item?.value, item?.value_qualifier);
     valueColor = GLUCOSE_RUST;
-    unitText = glucoseUnitLabel();
+    unitText = glucoseReadingUnit(item?.value, item?.value_qualifier);
     sentenceNode = <span>{isSensorReading ? "From your sensor" : "Entered by you"}</span>;
     rawTime = item?.recorded_at || item?.created_at || item?.created_date;
   }

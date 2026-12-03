@@ -91,6 +91,68 @@ export function formatGlucoseAbsDelta(mgdlDelta) {
   return (Math.round((n / 18) * 10) / 10).toFixed(1);
 }
 
+// ── Dexcom's LOW and HIGH convention ────────────────────────────────────────
+//
+// Dexcom does not report a measurement below 40 or above 400 mg/dL: those are
+// LOW and HIGH. A reading keeps its number so continuity and math still work,
+// but the number is never printed as though it were measured. Every surface
+// that shows a reading value goes through these helpers — never a local
+// Math.round or a raw formatGlucose on a reading.
+
+export const GLUCOSE_REPORTED_MIN = 40;
+export const GLUCOSE_REPORTED_MAX = 400;
+
+/**
+ * The state a reading is in: "low" strictly below 40, "high" strictly above
+ * 400, null for a genuine measurement (exactly 40 and exactly 400 included).
+ * An explicit stored qualifier wins, because a source that said LOW stored the
+ * boundary value rather than a measurement.
+ */
+export function glucoseReadingState(mgdl, qualifier = null) {
+  const q = String(qualifier ?? "").trim().toLowerCase();
+  if (q === "low") return "low";
+  if (q === "high") return "high";
+  const n = Number(mgdl);
+  if (!Number.isFinite(n)) return null;
+  if (n < GLUCOSE_REPORTED_MIN) return "low";
+  if (n > GLUCOSE_REPORTED_MAX) return "high";
+  return null;
+}
+
+/**
+ * Format a READING for display: "LOW", "HIGH", or the integer as today.
+ * LOW and HIGH carry no numeral and no unit suffix.
+ */
+export function formatGlucoseReading(mgdl, qualifier = null) {
+  const state = glucoseReadingState(mgdl, qualifier);
+  if (state === "low") return "LOW";
+  if (state === "high") return "HIGH";
+  return formatGlucose(mgdl);
+}
+
+/** The unit that belongs beside a formatted reading ("" for LOW and HIGH). */
+export function glucoseReadingUnit(mgdl, qualifier = null) {
+  return glucoseReadingState(mgdl, qualifier) ? "" : glucoseUnitLabel();
+}
+
+/** Spoken form for assistive technology: "below 40", "above 400", "133 mg/dL". */
+export function glucoseReadingSpoken(mgdl, qualifier = null) {
+  const state = glucoseReadingState(mgdl, qualifier);
+  if (state === "low") return `below ${GLUCOSE_REPORTED_MIN}`;
+  if (state === "high") return `above ${GLUCOSE_REPORTED_MAX}`;
+  return `${formatGlucose(mgdl)} ${glucoseUnitLabel()}`;
+}
+
+/**
+ * Where a reading may be drawn: on the 40 and 400 lines, never past them.
+ * Display geometry only — the stored value is untouched.
+ */
+export function glucosePlotValue(mgdl) {
+  const n = Number(mgdl);
+  if (!Number.isFinite(n)) return n;
+  return Math.min(GLUCOSE_REPORTED_MAX, Math.max(GLUCOSE_REPORTED_MIN, n));
+}
+
 /** Unit label string for display: "mg/dL" or "mmol/L". */
 export function glucoseUnitLabel() {
   return isMmolMode() ? "mmol/L" : "mg/dL";

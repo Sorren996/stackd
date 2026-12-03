@@ -5,7 +5,7 @@ import { computeDayGlucoseMetrics } from "@/lib/dayRecapMetrics";
 import { computeMealOutcomes } from "@/lib/dayRecapAnalytics";
 import { buildDayHistoryEvents, findLowestReading, isRescueCarb } from "@/lib/dayHistoryTimeline";
 import { getRangeSummaryQualifier } from "@/lib/dailyBalanceState";
-import { formatGlucose, glucoseUnitLabel } from "@/lib/glucoseUnits";
+import { formatGlucose, glucoseUnitLabel, formatGlucoseReading, glucoseReadingUnit } from "@/lib/glucoseUnits";
 import DayGlucoseLine from "./DayGlucoseLine";
 import DayMealSheet from "./DayMealSheet";
 import DayTimelineSheet from "./DayTimelineSheet";
@@ -187,9 +187,9 @@ export default function DayRecap({
                 className="mt-1 text-lg font-semibold tabular-nums"
                 style={{ color: belowZone ? "#9c3f2e" : "#3f3830" }}
               >
-                {formatGlucose(lowestReading.value)}{" "}
+                {formatGlucoseReading(lowestReading.value, lowestReading.value_qualifier)}{" "}
                 <span className="text-[11px] font-normal" style={{ color: "#746959" }}>
-                  {glucoseUnitLabel()}
+                  {glucoseReadingUnit(lowestReading.value, lowestReading.value_qualifier)}
                 </span>
               </p>
               <p className="text-xs tabular-nums" style={{ color: "#746959" }}>

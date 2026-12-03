@@ -16,6 +16,15 @@
 export const READING_KIND = "reading";
 export const FORECAST_KIND = "forecast";
 
+// Dexcom reports LOW below 40 and HIGH above 400. A drawn point sits on the
+// boundary line rather than outside the scale.
+export const GLUCOSE_PLOT_MIN = 40;
+export const GLUCOSE_PLOT_MAX = 400;
+
+function plotValueOf(value) {
+  return Math.min(GLUCOSE_PLOT_MAX, Math.max(GLUCOSE_PLOT_MIN, value));
+}
+
 // A projection's trajectory is written by the backend, where a time may arrive
 // as an epoch number or an ISO string.
 export function timeOf(value) {
@@ -51,7 +60,14 @@ export function buildScrubEntries({ segments = [], trajectory = [], abstained = 
       const time = Number(sample?.time);
       const value = Number(sample?.value);
       if (!Number.isFinite(time) || !Number.isFinite(value)) return;
-      entries.push({ kind: READING_KIND, time, value, run });
+      // `value` is the reading itself, for the readout. `plotValue` is where it
+      // may be drawn: on the 40 and 400 lines, never past them, because Dexcom
+      // reports LOW and HIGH rather than a number beyond them.
+      entries.push({
+        kind: READING_KIND, time, value, run,
+        qualifier: sample?.qualifier ?? null,
+        plotValue: plotValueOf(value),
+      });
     });
   });
   entries.sort((a, b) => a.time - b.time);
@@ -70,6 +86,8 @@ export function buildScrubEntries({ segments = [], trajectory = [], abstained = 
         time,
         value,
         run: -1,
+        plotValue: plotValueOf(value),
+        qualifier: null,
         minOffset: Number.isFinite(Number(point?.min_offset)) ? Number(point.min_offset) : null,
         lower: Number.isFinite(Number(point?.lower)) ? Math.round(Number(point.lower)) : null,
         upper: Number.isFinite(Number(point?.upper)) ? Math.round(Number(point.upper)) : null,

@@ -12,7 +12,9 @@
 //   • the range line reads "likely between X and Y" — never "High ~" / "Low ~",
 //     and never a tilde.
 
-import { formatGlucose, glucoseUnitLabel } from "@/lib/glucoseUnits";
+import {
+  formatGlucoseReading, glucoseReadingUnit, glucoseReadingSpoken, glucoseUnitLabel,
+} from "@/lib/glucoseUnits";
 
 // The card's box is fixed, never content-sized. A reading card ("21 min ago",
 // value) and a forecast card ("estimated in 20 min", value, a two-line range)
@@ -42,13 +44,16 @@ function eyebrowFor(point) {
 function rangeFor(point) {
   if (point.kind !== "forecast") return null;
   if (point.lower != null && point.upper != null) {
-    const lower = formatGlucose(point.lower);
-    const upper = formatGlucose(point.upper);
+    // A band end below 40 or above 400 is LOW or HIGH, never the boundary
+    // number printed as a forecast: "likely between LOW and 79", never 19.
+    const lower = formatGlucoseReading(point.lower);
+    const upper = formatGlucoseReading(point.upper);
+    const unit = glucoseReadingUnit(point.lower) && glucoseReadingUnit(point.upper) ? ` ${glucoseUnitLabel()}` : "";
     // A narrow band can round both endpoints to the same number (most often in
     // mmol/L), so the line says it once instead of printing the same value
     // twice. Compared on what is actually rendered, never on the raw numbers.
-    if (lower === upper) return `likely around ${lower} ${glucoseUnitLabel()}`;
-    return `likely between ${lower} and ${upper} ${glucoseUnitLabel()}`;
+    if (lower === upper) return `likely around ${lower}${unit}`;
+    return `likely between ${lower} and ${upper}${unit}`;
   }
   return null;
 }
@@ -56,14 +61,15 @@ function rangeFor(point) {
 /** Every string this card will show, used by the aria-live announcements. */
 export function projectionCardCopy(point) {
   if (!point) return null;
-  const value = formatGlucose(point.value);
-  const unit = glucoseUnitLabel();
+  const value = formatGlucoseReading(point.value);
+  const unit = glucoseReadingUnit(point.value);
   return {
     eyebrow: eyebrowFor(point),
     value,
     unit,
-    // The spoken label reads as one sentence, with the unit after the number.
-    valueLabel: `${value} ${unit}`,
+    // The spoken label reads as one sentence. LOW and HIGH are spoken as
+    // "below 40" and "above 400", because the word alone is ambiguous.
+    valueLabel: glucoseReadingSpoken(point.value),
     range: rangeFor(point),
   };
 }

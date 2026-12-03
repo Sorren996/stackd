@@ -10,6 +10,14 @@
       "type": "number",
       "description": "Blood glucose value in mg/dL"
     },
+    "value_qualifier": {
+      "type": "string",
+      "enum": [
+        "low",
+        "high"
+      ],
+      "description": "Set when the source reported LOW or HIGH instead of a number. The stored value is then the boundary (40 for low, 400 for high) so continuity and math keep working, and the boundary is never shown as if it were the reading. Null for a genuine measured value."
+    },
     "recorded_at": {
       "type": "string",
       "format": "date-time",

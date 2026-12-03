@@ -3,7 +3,9 @@ import { ArrowUp, ArrowUpRight, ArrowRight, ArrowDownRight, ArrowDown, ChevronsU
 import { motion } from "framer-motion";
 import GlucoseTicker from "./GlucoseTicker";
 import { formatReadingAge } from "@/lib/glucoseStaleness";
-import { formatGlucose, glucoseUnitLabel, onGlucoseUnitsChange } from "@/lib/glucoseUnits";
+import {
+  formatGlucoseReading, glucoseReadingUnit, glucoseReadingSpoken, onGlucoseUnitsChange,
+} from "@/lib/glucoseUnits";
 
 const TREND_ICONS = {
   "double_up": ChevronsUp,
@@ -58,11 +60,17 @@ export default function CurrentGlucoseCard({
     return `${mins} minute${mins === 1 ? "" : "s"} ago`;
   })();
 
+  const readingText = glucoseValue != null ? formatGlucoseReading(glucoseValue, latestGlucose?.value_qualifier) : "-";
+  const readingUnit = glucoseReadingUnit(glucoseValue, latestGlucose?.value_qualifier);
+
   useEffect(() => {
     if (tickerRef.current && glucoseValue != null && !isStale) {
-      tickerRef.current.setValue(formatGlucose(glucoseValue), true);
+      // LOW and HIGH swap instantly; only a number rolls.
+      tickerRef.current.setValue(formatGlucoseReading(glucoseValue, latestGlucose?.value_qualifier),
+        formatGlucoseReading(glucoseValue, latestGlucose?.value_qualifier) !== "LOW"
+        && formatGlucoseReading(glucoseValue, latestGlucose?.value_qualifier) !== "HIGH");
     }
-  }, [glucoseValue, isStale]);
+  }, [glucoseValue, isStale, latestGlucose?.value_qualifier]);
 
   return (
     <motion.div
@@ -80,16 +88,21 @@ export default function CurrentGlucoseCard({
         {isStale ?
         <span className="text-4xl font-black leading-none tabular-nums" style={{ color: "#746959" }}>--</span> :
         glucoseValue != null ?
-        <GlucoseTicker
-          ref={tickerRef}
-          initialValue={formatGlucose(glucoseValue)}
-          className="text-4xl font-black leading-none tabular-nums"
-          style={{ color: "#3f3830" }} /> :
+        <>
+          {/* Spoken once, in full: "LOW" on its own is ambiguous out loud. */}
+          <span className="sr-only">{glucoseReadingSpoken(glucoseValue, latestGlucose?.value_qualifier)}</span>
+          <GlucoseTicker
+            ref={tickerRef}
+            ariaHidden
+            initialValue={readingText}
+            className="text-4xl font-black leading-none tabular-nums"
+            style={{ color: "#3f3830" }} />
+        </> :
 
 
         <span className="text-4xl font-black leading-none tabular-nums" style={{ color: "#3f3830" }}>--</span>
         }
-        <span className="mb-1 text-[11px] font-medium" style={{ color: "#746959" }}>{glucoseUnitLabel()}</span>
+        <span className="mb-1 text-[11px] font-medium" style={{ color: "#746959" }}>{readingUnit}</span>
         {/* Only a trend we actually know is drawn: a supplied sensor arrow, or a
             rate derived from real readings. Unknown data shows no arrow at all
             rather than a steady glyph nobody measured. */}

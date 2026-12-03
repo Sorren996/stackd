@@ -19,12 +19,13 @@ const MARKER_INK = "#8C4A28";
  */
 function pathOfRun(points, xOf, yOf) {
   if (!points.length) return "";
+  const plotOf = (point) => Number.isFinite(point?.plotValue) ? point.plotValue : point?.value;
   if (points.length === 1) {
     const x = xOf(points[0].time);
-    const y = yOf(points[0].value);
+    const y = yOf(plotOf(points[0]));
     return `M ${x} ${y} L ${x + 0.01} ${y}`;
   }
-  return monotoneXPath(points.map((point) => ({ x: xOf(point.time), y: yOf(point.value) })));
+  return monotoneXPath(points.map((point) => ({ x: xOf(point.time), y: yOf(plotOf(point)) })));
 }
 
 export default function ProjectionOverlay({
@@ -43,6 +44,7 @@ export default function ProjectionOverlay({
   scrollContainerRef = null,
 }) {
   const markerRef = useRef(null);
+  const scaleMarkRef = useRef(null);
   const reportRef = useRef(onSelectionChange);
   reportRef.current = onSelectionChange;
 
@@ -50,6 +52,9 @@ export default function ProjectionOverlay({
     (time) => ((time - domainStart) / totalMs) * chartWidth,
     [domainStart, totalMs, chartWidth]
   );
+  // A point is drawn at its plot position, which sits on the 40 and 400 lines
+  // for a reading the sensor reported as LOW or HIGH — never past them.
+  const plotOf = (point) => Number.isFinite(point?.plotValue) ? point.plotValue : point?.value;
   const yOf = useCallback((value) => getGlucoseY(value), [getGlucoseY]);
 
   // ── The line ────────────────────────────────────────────────────────────
@@ -75,8 +80,9 @@ export default function ProjectionOverlay({
     : "";
 
   const bandPoints = anchor ? [anchor, ...forecastPoints.filter((p) => Number.isFinite(p.upper) && Number.isFinite(p.lower))] : [];
-  const upperPath = monotoneXPath(bandPoints.map((p) => ({ x: xOf(p.time), y: yOf(p === anchor ? p.value : p.upper) })));
-  const lowerPath = monotoneXPath([...bandPoints].reverse().map((p) => ({ x: xOf(p.time), y: yOf(p === anchor ? p.value : p.lower) })));
+  const bandY = (value) => yOf(Math.min(400, Math.max(40, Number(value))));
+  const upperPath = monotoneXPath(bandPoints.map((p) => ({ x: xOf(p.time), y: bandY(p === anchor ? plotOf(p) : p.upper) })));
+  const lowerPath = monotoneXPath([...bandPoints].reverse().map((p) => ({ x: xOf(p.time), y: bandY(p === anchor ? plotOf(p) : p.lower) })));
   const bandPath = bandPoints.length > 1 ? `${upperPath} ${lowerPath.replace(/^M/, "L")} Z` : "";
 
   // Native scrolling alone drives the centre marker. The header receives a
@@ -89,8 +95,8 @@ export default function ProjectionOverlay({
     readings.forEach((entry) => { (runs[entry.run ?? 0] ||= []).push(entry); });
     const futureRun = anchor ? [anchor, ...forecasts] : [];
     const selectionIndices = new Map(entries.map((entry, index) => [entry, index]));
-    const runGeometry = runs.map(run => run.map(p => ({ x: xOf(p.time), y: yOf(p.value) })));
-    const futureGeometry = futureRun.map(p => ({ x: xOf(p.time), y: yOf(p.value) }));
+    const runGeometry = runs.map(run => run.map(p => ({ x: xOf(p.time), y: yOf(plotOf(p)) })));
+    const futureGeometry = futureRun.map(p => ({ x: xOf(p.time), y: yOf(plotOf(p)) }));
     let frame = null;
     const update = (scrolling = false) => {
       const centreX = el ? el.scrollLeft + el.clientWidth / 2 : xOf(anchor?.time);
@@ -102,10 +108,18 @@ export default function ProjectionOverlay({
       // No interpolation across genuine reading gaps.
       const onRun = run.length && centreTime >= run[0].time && centreTime <= run[run.length - 1].time;
       const y = onRun ? monotoneXValue(future ? futureGeometry : runGeometry[selected?.run ?? 0], centreX)
-        : selected ? yOf(selected.value) : null;
+        : selected ? yOf(plotOf(selected)) : null;
+      // A reading the sensor reported as LOW or HIGH rests on the boundary
+      // line, so the marker itself says which side of the scale it is on.
+      const scaleState = selected?.qualifier === "low" || Number(selected?.value) < 40 ? "low"
+        : selected?.qualifier === "high" || Number(selected?.value) > 400 ? "high" : null;
       if (markerRef.current) {
         markerRef.current.style.display = selected ? "" : "none";
         if (selected) markerRef.current.setAttribute("transform", `translate(${centreX} ${y})`);
+      }
+      if (scaleMarkRef.current) {
+        scaleMarkRef.current.style.display = scaleState ? "" : "none";
+        scaleMarkRef.current.setAttribute("transform", scaleState === "high" ? "scale(1 -1)" : "");
       }
       // Report centreTime on every frame, even between two sample identities,
       // so zoom anchoring and the marker always share the exact centre.
@@ -161,6 +175,9 @@ export default function ProjectionOverlay({
       <g ref={markerRef} style={{ pointerEvents: "none" }}>
         <circle r={9} fill={MARKER_INK} fillOpacity={0.12} />
         <circle r={3.6} fill={MARKER_INK} stroke="#FDF9F2" strokeWidth={1.6} />
+        {/* Below-scale / above-scale: a small chevron pointing past the line
+            the dot is resting on. */}
+        <path ref={scaleMarkRef} d="M -4 -11 L 4 -11 L 0 -16 Z" fill={MARKER_INK} style={{ display: "none" }} />
       </g>
     </svg>
   );

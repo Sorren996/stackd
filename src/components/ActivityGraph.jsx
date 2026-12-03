@@ -19,7 +19,11 @@ import { getGraphTheme } from "@/lib/graphTheme";
 import { shouldAnchorToLatest } from "@/lib/graphAnchor";
 import { resolveScrollBounds, isAtResting, shouldFollowLatest } from "@/lib/graphScroll";
 import { buildScrubEntries, projectionEndTime, FORECAST_KIND } from "@/lib/graphScrub";
-import { formatGlucose, glucoseUnitLabel, getGlucoseUnits } from "@/lib/glucoseUnits";
+import {
+  formatGlucose, glucoseUnitLabel, getGlucoseUnits,
+  formatGlucoseReading, glucoseReadingUnit, glucoseReadingState, glucosePlotValue,
+  GLUCOSE_REPORTED_MIN, GLUCOSE_REPORTED_MAX,
+} from "@/lib/glucoseUnits";
 import GlucoseTicker from "@/components/graph/GlucoseTicker";
 import TimeViewToggle from "@/components/graph/TimeViewToggle";
 import CandlestickView from "@/components/graph/CandlestickView";
@@ -122,8 +126,10 @@ function getDoseKey(dose, index = 0) {
   return `dose_${String(rawKey).replace(/[^a-zA-Z0-9_-]/g, "_")}`;
 }
 
-function formatGlucoseDisplay(value) {
-  return formatGlucose(value);
+// A reading is never printed as a numeral below 40 or above 400: the source
+// reported LOW or HIGH there, so that is what the header says.
+function formatGlucoseDisplay(value, qualifier = null) {
+  return formatGlucoseReading(value, qualifier);
 }
 
 function formatReadingTime(time) {
@@ -406,6 +412,8 @@ function ActivityGraph({ doses, activeInsulinBreakdown = [], glucoseReadings = [
   const prevOverReferenceRef = useRef(false);
   const lastSelectedKeyRef = useRef(null);
   const lastTickedRef = useRef(null);
+  const lastTickedStateRef = useRef(null);
+  const headerUnitRef = useRef(null);
   const tickerReseatRef = useRef(false);
   // The reading the marker sits on, and the window it was picked in, so a
   // window change can carry that same reading across the new scale.
@@ -491,11 +499,14 @@ function ActivityGraph({ doses, activeInsulinBreakdown = [], glucoseReadings = [
       if (v > visibleMax) visibleMax = v;
       if (v < visibleMin) visibleMin = v;
     }
-    const maxBase = Math.max(graphHeight, Number.isFinite(visibleMax) ? visibleMax : graphHeight);
+    // A reading outside Dexcom's reported band is drawn on the boundary line,
+    // never past it, so the scale itself never stretches to 39 or 401.
+    const reportedMax = Number.isFinite(visibleMax) ? Math.min(visibleMax, GLUCOSE_REPORTED_MAX) : graphHeight;
+    const maxBase = Math.max(graphHeight, reportedMax);
     // Round UP to the next 50 so small fluctuations don't shift the axis.
     const max = visibleMax > graphHeight ? Math.ceil(maxBase / 50) * 50 : graphHeight;
-    // Round DOWN to the nearest 10 for the min, with a 40 floor.
-    const min = Number.isFinite(visibleMin) && visibleMin < 40 ? Math.floor(visibleMin / 10) * 10 : 40;
+    // The floor is 40: nothing measured is drawn below it.
+    const min = GLUCOSE_REPORTED_MIN;
     return { effectiveMax: max, effectiveMin: min };
   }, [glucoseReadings, graphHeight]);
 
@@ -570,14 +581,16 @@ function ActivityGraph({ doses, activeInsulinBreakdown = [], glucoseReadings = [
       const value = Number(getReadingValue(g));
       if (!Number.isFinite(t) || !Number.isFinite(value)) return;
       const bucket = Math.round(t / STEP_MS) * STEP_MS;
-      map[bucket] = value;
+      // The reading keeps its own value and qualifier; only the drawn geometry
+      // is clamped to the reported band.
+      map[bucket] = { value, qualifier: g.value_qualifier ?? null };
     });
     return map;
   }, [filteredGlucoseReadings]);
 
   const glucoseLinePoints = useMemo(() =>
   Object.entries(glucoseMap).
-  map(([time, value]) => ({ time: Number(time), value })).
+  map(([time, point]) => ({ time: Number(time), value: point.value, qualifier: point.qualifier })).
   filter((point) => Number.isFinite(point.time) && Number.isFinite(point.value)).
   sort((a, b) => a.time - b.time),
   [glucoseMap]
@@ -598,7 +611,7 @@ function ActivityGraph({ doses, activeInsulinBreakdown = [], glucoseReadings = [
   // hole and no value is ever invented between samples.
   const glucoseSegments = useMemo(() => {
     const samples = filteredGlucoseReadings.
-    map((reading) => ({ time: getReadingTime(reading), value: Number(getReadingValue(reading)) })).
+    map((reading) => ({ time: getReadingTime(reading), value: Number(getReadingValue(reading)), qualifier: reading.value_qualifier ?? null })).
     filter((sample) => Number.isFinite(sample.time) && Number.isFinite(sample.value));
     return buildGlucoseSegments(samples);
   }, [filteredGlucoseReadings]);
@@ -734,7 +747,7 @@ function ActivityGraph({ doses, activeInsulinBreakdown = [], glucoseReadings = [
         }
       });
       if (glucoseMap[t] !== undefined) {
-        point.glucose = Math.min(glucoseMap[t], effectiveMax);
+        point.glucose = glucosePlotValue(glucoseMap[t].value);
       }
       result.push(point);
     }
@@ -978,7 +991,7 @@ function ActivityGraph({ doses, activeInsulinBreakdown = [], glucoseReadings = [
     if (time <= first.time) {
       return {
         value: first.value,
-        plotValue: Math.min(first.value, effectiveMax),
+        plotValue: glucosePlotValue(first.value),
         time,
         sourceTime: first.time
       };
@@ -986,7 +999,7 @@ function ActivityGraph({ doses, activeInsulinBreakdown = [], glucoseReadings = [
     if (time >= last.time) {
       return {
         value: last.value,
-        plotValue: Math.min(last.value, effectiveMax),
+        plotValue: glucosePlotValue(last.value),
         time,
         sourceTime: last.time
       };
@@ -998,9 +1011,9 @@ function ActivityGraph({ doses, activeInsulinBreakdown = [], glucoseReadings = [
     // between points — which previously caused the marker to float off the
     // line, especially across longer histories.
     const bucket = Math.round(time / STEP_MS) * STEP_MS;
-    const bucketValue = glucoseMap[bucket];
-    if (bucketValue !== undefined && Number.isFinite(bucketValue)) {
-      return { value: bucketValue, plotValue: Math.min(bucketValue, effectiveMax), time, sourceTime: bucket };
+    const bucketPoint = glucoseMap[bucket];
+    if (bucketPoint && Number.isFinite(bucketPoint.value)) {
+      return { value: bucketPoint.value, plotValue: glucosePlotValue(bucketPoint.value), time, sourceTime: bucket };
     }
 
     // Gap between readings: the chart bridges with a straight line
@@ -1015,12 +1028,12 @@ function ActivityGraph({ doses, activeInsulinBreakdown = [], glucoseReadings = [
       const ratio = Math.max(0, Math.min(1, (time - previous.time) / span));
       const value = previous.value + (next.value - previous.value) * ratio;
       const sourceTime = ratio < 0.5 ? previous.time : next.time;
-      return { value, plotValue: Math.min(value, effectiveMax), time, sourceTime };
+      return { value, plotValue: glucosePlotValue(value), time, sourceTime };
     }
 
     return {
       value: last.value,
-      plotValue: Math.min(last.value, effectiveMax),
+      plotValue: glucosePlotValue(last.value),
       time,
       sourceTime: last.time
     };
@@ -1042,17 +1055,27 @@ function ActivityGraph({ doses, activeInsulinBreakdown = [], glucoseReadings = [
     if (lastViewWindowRef.current === viewWindow) anchorTimeRef.current = entry.centreTime ?? entry.time;
     const headerEntry = entry.kind === FORECAST_KIND ? scrubAnchor : entry;
     if (!headerEntry) return;
-    const value = Math.min(Math.max(headerEntry.value, effectiveMin), effectiveMax);
-    const displayValue = formatGlucoseDisplay(value);
+    // The readout names the reading itself, never a clamped copy of it: a
+    // reading below 40 reads LOW rather than the scale's floor.
+    const value = headerEntry.value;
+    const readingState = glucoseReadingState(value, headerEntry.qualifier);
+    const displayValue = formatGlucoseDisplay(value, headerEntry.qualifier);
     const key = `${headerEntry.kind}:${headerEntry.time}:${displayValue}`;
     const previous = lastSelectedKeyRef.current;
     // Track only values actually delivered to the mounted ticker, separately
     // from selection identity. A changed key with equal text keeps its roll.
     if (tickerRef.current && (previous?.key !== key || lastTickedRef.current !== displayValue || suppressForReseat)) {
-      const animatable = lastTickedRef.current !== null
+      // LOW and HIGH swap instantly: a word is not a digit rolling over.
+      const animatable = lastTickedRef.current !== null && lastTickedStateRef.current === null
+        && readingState === null
         && lastTickedRef.current.length === displayValue.length && !suppressForReseat;
       tickerRef.current.setValue(displayValue, animatable);
       lastTickedRef.current = displayValue;
+      lastTickedStateRef.current = readingState;
+    }
+    if (headerUnitRef.current) {
+      const unitText = glucoseReadingUnit(value, headerEntry.qualifier);
+      if (headerUnitRef.current.textContent !== unitText) headerUnitRef.current.textContent = unitText;
     }
     if (previous?.key !== key) {
       if (tooltipTimeRef.current) tooltipTimeRef.current.textContent = formatReadingTime(headerEntry.time);
@@ -1356,8 +1379,8 @@ function ActivityGraph({ doses, activeInsulinBreakdown = [], glucoseReadings = [
                 <GlucoseTicker
                   ref={tickerRef}
                   className="text-[27px] font-light leading-none tabular-nums"
-                  initialValue={formatGlucoseDisplay(glucoseLinePoints[glucoseLinePoints.length - 1].value)} />
-                <span className="text-[11px] font-medium leading-none" style={{ color: "#a39484" }}>{glucoseUnitLabel()}</span>
+                  initialValue={formatGlucoseDisplay(latestGlucosePoint?.value, latestGlucosePoint?.qualifier)} />
+                <span ref={headerUnitRef} className="text-[11px] font-medium leading-none" style={{ color: "#a39484" }}>{glucoseReadingUnit(latestGlucosePoint?.value, latestGlucosePoint?.qualifier)}</span>
               </span>
               {/* Thin hairline divider between the reading and its timestamp. */}
               <span aria-hidden="true" className="h-[18px] w-px shrink-0 self-center" style={{ background: "#e6dccd" }} />
