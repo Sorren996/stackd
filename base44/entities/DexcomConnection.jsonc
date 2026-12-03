@@ -38,6 +38,15 @@
       "type": "number",
       "default": 0,
       "description": "Expiry of the server ingestion lease in epoch milliseconds; stale workers cannot release a newer lease."
+    },
+    "fetch_lease_token": {
+      "type": "string",
+      "description": "Server fetch compare-and-swap token. The caller that wins the conditional update is the only one allowed to ask Dexcom for readings for this connection."
+    },
+    "fetch_lease_until": {
+      "type": "number",
+      "default": 0,
+      "description": "Expiry of the server fetch lease in epoch milliseconds, so a caller that dies mid-fetch cannot block the next fetch for ever."
     }
   },
   "required": [

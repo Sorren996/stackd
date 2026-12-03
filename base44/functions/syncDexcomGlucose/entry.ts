@@ -172,7 +172,12 @@ export default async function (req: Request): Promise<Response> {
 
     return Response.json({
       processed: connections.length,
-      results: results.map((r) => ({ status: r?.status, records_inserted: r?.records_inserted || 0 })),
+      results: results.map((r) => ({
+        status: r?.status,
+        records_inserted: r?.records_inserted || 0,
+        duplicates_skipped: r?.duplicates_skipped || 0,
+        duplicates_removed: r?.duplicates_removed || 0,
+      })),
       follow_through: followThrough,
     });
   } catch (error: any) {

@@ -39,6 +39,36 @@ export const FRESH_THRESHOLD_MS = DEXCOM_CADENCE_MS + PROPAGATION_GRACE_MS; // 7
 // promise is the primary concurrency control.
 const IN_FLIGHT_LOCK_MS = 15 * 1000;
 
+// The fetch itself is claimed on the connection row with a conditional update,
+// so the decision is made by the database rather than by a read the caller then
+// acts on. Two invocations a few milliseconds apart used to read the same
+// last_fetched_at, both pass, and both fetch.
+const FETCH_LEASE_MS = 2 * 60 * 1000;
+
+async function claimFetchLease(sr: any, conn: any): Promise<string | null> {
+  const token = crypto.randomUUID();
+  const now = Date.now();
+  const claim = await sr.entities.DexcomConnection.updateMany(
+    {
+      id: conn.id,
+      $or: [
+        { fetch_lease_until: { $exists: false } },
+        { fetch_lease_until: null },
+        { fetch_lease_until: { $lte: now } },
+      ],
+    },
+    { $set: { fetch_lease_token: token, fetch_lease_until: now + FETCH_LEASE_MS } }
+  );
+  return Number(claim?.updated) === 1 ? token : null;
+}
+
+async function releaseFetchLease(sr: any, conn: any, token: string): Promise<void> {
+  await sr.entities.DexcomConnection.updateMany(
+    { id: conn.id, fetch_lease_token: token },
+    { $set: { fetch_lease_token: null, fetch_lease_until: 0 } }
+  ).catch(() => {});
+}
+
 function parseShareTimestamp(dtString: string): Date | null {
   if (!dtString) return null;
   const match = String(dtString).match(/Date\((\d+)/);
@@ -435,6 +465,9 @@ export async function syncShareForConnection(
         const write = await upsertReadings({ sr, ownerId: owner, rows: toCreate });
         diag.records_inserted = write.inserted;
         diag.records_corrected = write.updated;
+        // Everything Share returned that this account already had, counted both
+        // by the pre-insert filter and by the insert path itself.
+        diag.duplicates_skipped = (diag.records_ignored_duplicates || 0) + (write.skipped || 0);
         diag.inserted_timestamps = write.insertedTimestamps;
         insertedIds = write.insertedIds;
         dbWriteOk = true;
@@ -487,6 +520,7 @@ export async function syncShareForConnection(
           ownerId: owner,
           sinceIso: new Date(now.getTime() - (POLL_MINUTES + 10) * 60 * 1000).toISOString(),
         });
+        diag.duplicates_removed = diag.records_deduplicated;
       } catch (dedupeErr: any) {
         diag.records_deduplicated = null;
         console.log(JSON.stringify({
@@ -542,6 +576,8 @@ export async function syncShareForConnection(
       diagStage: "FUNCTION_RESPONSE",
       status: diag.status,
       records_inserted: diag.records_inserted,
+      duplicates_skipped: diag.duplicates_skipped ?? 0,
+      duplicates_removed: diag.duplicates_removed ?? 0,
       latest_glucose_timestamp: diag.latest_glucose_timestamp,
       latest_glucose_value: diag.latest_glucose_value,
       reading_to_receipt_ms: diag.reading_to_receipt_ms,
@@ -751,7 +787,46 @@ export async function requestDexcomRefreshIfNeeded(
     fresh_threshold_ms: FRESH_THRESHOLD_MS,
   }));
 
-  const diag = await syncShareForConnection(sr, conn, username, password, now, trigger);
+  // Claim this connection's fetch before asking Dexcom. The conditional update
+  // is the only decision that matters: a caller that loses it never fetches.
+  const leaseToken = await claimFetchLease(sr, conn);
+  if (!leaseToken) {
+    const result = {
+      status: "skipped_in_flight",
+      skipped: true,
+      reason: "in_flight_lock",
+      source_check_success: false,
+      source_checked_at: null,
+      no_new_reading: false,
+      latest_source_measurement_at: null,
+      verification: "pending",
+      trigger,
+      force,
+      reading_age_ms: readingAgeMs,
+      reading_age_minutes: readingAgeMs != null ? Math.round(readingAgeMs / 60000) : null,
+      latest_glucose_timestamp: newestReadingTs ? new Date(newestReadingTs).toISOString() : null,
+      latest_glucose_value: newestReading?.value ?? null,
+      latest_glucose_trend: newestReading?.trend ?? null,
+      totalDurationMs: Date.now() - gateStart,
+    };
+    console.log(JSON.stringify({
+      diagStage: "GATE_DECISION",
+      decision: "skip_in_flight",
+      lock: "connection_fetch_lease",
+      trigger,
+      force,
+    }));
+    return result;
+  }
+
+  let diag: any;
+  try {
+    diag = await syncShareForConnection(sr, conn, username, password, now, trigger);
+  } finally {
+    // Released as soon as the fetch is over: the lease exists to stop a second
+    // concurrent fetch, not to hold the connection for the rest of the pass.
+    await releaseFetchLease(sr, conn, leaseToken);
+  }
 
   // 5. Enrich diagnostics with gate context.
   diag.gate = {

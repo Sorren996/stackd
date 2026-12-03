@@ -34,6 +34,8 @@ function writtenAt(row: any): number {
 export interface UpsertResult {
   inserted: number;
   updated: number;
+  /** Rows the caller offered that were already stored for this account. */
+  skipped: number;
   insertedIds: string[];
   insertedTimestamps: string[];
 }
@@ -64,7 +66,7 @@ async function persistReadings({sr,ownerId,rows}): Promise<UpsertResult> {
     uniqueBatch.set(moment, {...row, user_id: ownerId, recorded_at: new Date(moment).toISOString()});
   }
   const batch = [...uniqueBatch.values()];
-  const result: UpsertResult = { inserted: 0, updated: 0, insertedIds: [], insertedTimestamps: [] };
+  const result: UpsertResult = { inserted: 0, updated: 0, skipped: 0, insertedIds: [], insertedTimestamps: [] };
   if (!batch.length) return result;
 
   const moments = batch.map((row) => momentOf(row.recorded_at) as number).sort((a, b) => a - b);
@@ -94,7 +96,7 @@ async function persistReadings({sr,ownerId,rows}): Promise<UpsertResult> {
       storedByMoment.set(moment, row);
       continue;
     }
-    if (found.source !== 'system' && row.source === 'system') continue;
+    if (found.source !== 'system' && row.source === 'system') { result.skipped += 1; continue; }
     if (found.source === 'system' && row.source !== 'system') {
       toUpdate.push({ id: found.id, value: Number(row.value), trend: row.trend ?? null,
         value_qualifier: row.value_qualifier ?? null, source: row.source } as any);
@@ -106,6 +108,10 @@ async function persistReadings({sr,ownerId,rows}): Promise<UpsertResult> {
     if (!sameValue || !sameTrend || !sameQualifier) {
       toUpdate.push({ id: found.id, value: Number(row.value), trend: row.trend ?? null,
         value_qualifier: row.value_qualifier ?? null });
+    } else {
+      // Already stored for this account, at this moment, with this value: the
+      // insert path did its job and nothing was written.
+      result.skipped += 1;
     }
   }
 
