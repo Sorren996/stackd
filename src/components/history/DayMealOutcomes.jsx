@@ -4,7 +4,7 @@ import { Utensils } from "lucide-react";
 import DaySection from "./DaySection";
 import MealOutcomeModal from "./MealOutcomeModal";
 import { getMealSlotLabel } from "@/lib/mealSlot";
-import { formatGlucose, formatGlucoseAbsDelta, glucoseUnitLabel } from "@/lib/glucoseUnits";
+import { formatGlucoseReading, formatGlucoseAbsDelta, glucoseReadingUnit } from "@/lib/glucoseUnits";
 
 export default function DayMealOutcomes({ meals, glucose, insulin, targetLow, targetHigh, bare = false }) {
   const [selectedMeal, setSelectedMeal] = useState(null);
@@ -47,12 +47,12 @@ export default function DayMealOutcomes({ meals, glucose, insulin, targetLow, ta
             </div>
 
             <div className="mt-2 flex items-center gap-2">
-              <span className="text-sm font-bold" style={{ color: "#3f3830" }}>{formatGlucose(meal.startingGlucose)}</span>
+              <span className="text-sm font-bold" style={{ color: "#3f3830" }}>{formatGlucoseReading(meal.startingGlucose, meal.startingQualifier)}</span>
               <span style={{ color: "#746959" }}>→</span>
               <span className="text-sm font-bold" style={{ color: riseColor }}>
-                {formatGlucose(meal.peakGlucose)}
+                {formatGlucoseReading(meal.peakGlucose, meal.peakQualifier)}
               </span>
-              <span className="text-[10px]" style={{ color: "#746959" }}>{glucoseUnitLabel()}</span>
+              <span className="text-[10px]" style={{ color: "#746959" }}>{glucoseReadingUnit(meal.peakGlucose, meal.peakQualifier)}</span>
               <span className="ml-auto text-sm font-bold" style={{ color: riseColor }}>
                 {meal.rise > 0 ? "+" : ""}
                 {formatGlucoseAbsDelta(meal.rise)}

@@ -1378,7 +1378,7 @@ function ActivityGraph({ doses, activeInsulinBreakdown = [], glucoseReadings = [
               <span className="flex items-baseline gap-1" style={{ color: "#3a2f28" }}>
                 <GlucoseTicker
                   ref={tickerRef}
-                  className="text-[27px] font-light leading-none tabular-nums"
+                  className="font-display text-[27px] font-light leading-none tabular-nums"
                   initialValue={formatGlucoseDisplay(latestGlucosePoint?.value, latestGlucosePoint?.qualifier)} />
                 <span ref={headerUnitRef} className="text-[11px] font-medium leading-none" style={{ color: "#a39484" }}>{glucoseReadingUnit(latestGlucosePoint?.value, latestGlucosePoint?.qualifier)}</span>
               </span>

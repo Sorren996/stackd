@@ -84,7 +84,7 @@ export function findReadingNear(readings, targetTimeMs, beforeMin = -15, afterMi
 // All calculations are client-side over existing data — no backend changes.
 export function computeDayGlucoseMetrics(glucose, targetLow, targetHigh) {
   const readings = (glucose || [])
-    .map((g) => ({ time: new Date(g.recorded_at).getTime(), value: Number(g.value), source: g.source }))
+    .map((g) => ({ time: new Date(g.recorded_at).getTime(), value: Number(g.value), qualifier: g.value_qualifier, source: g.source }))
     .filter((r) => Number.isFinite(r.time) && Number.isFinite(r.value))
     .sort((a, b) => a.time - b.time);
 
@@ -140,16 +140,16 @@ export function computeDayGlucoseMetrics(glucose, targetLow, targetHigh) {
 
   let peak = readings[0], low = readings[0];
   for (const r of readings) {
-    if (r.value > peak.value) peak = r;
-    if (r.value < low.value) low = r;
+    if (r.value > peak.value || (r.value === peak.value && r.qualifier === 'high')) peak = r;
+    if (r.value < low.value || (r.value === low.value && r.qualifier === 'low')) low = r;
   }
 
   return {
     hasData: true,
     count: readings.length,
     avg,
-    min: Math.round(min),
-    max: Math.round(max),
+    min, max,
+    minQualifier: low.qualifier, maxQualifier: peak.qualifier,
     tir,
     aboveMs,
     belowMs,

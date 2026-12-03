@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from "react";
-import { formatGlucose, formatGlucoseDelta, glucoseUnitLabel, formatGlucoseReading } from "@/lib/glucoseUnits";
+import { formatGlucoseDelta, glucoseUnitLabel, formatGlucoseReading } from "@/lib/glucoseUnits";
 
 const PALETTE = {
   ink: "#3f3830",
@@ -76,7 +76,7 @@ export default function MealReviewChart({
   const { points, peak, vMin, vMax } = useMemo(() => {
     const end = Math.min(now, reviewWindowEnd || now);
     const raw = (Array.isArray(glucoseReadings) ? glucoseReadings : [])
-      .map((r) => ({ time: new Date(r.recorded_at).getTime(), value: Number(r.value) }))
+      .map((r) => ({ time: new Date(r.recorded_at).getTime(), value: Number(r.value), qualifier: r.value_qualifier }))
       .filter((r) => Number.isFinite(r.time) && Number.isFinite(r.value) && r.time >= mealTime && r.time <= end)
       .sort((a, b) => a.time - b.time);
 
@@ -217,7 +217,7 @@ export default function MealReviewChart({
         )}
         {!isNarrow && peakBadge && (
           <Badge style={peakBadge} tone="peak">
-            Peak {formatGlucoseReading(resolvedPeakValue)} · +{Math.round(timeToPeakMin)}m
+            Peak {formatGlucoseReading(resolvedPeakValue, points.find(p => p.time === resolvedPeakTime && p.value === resolvedPeakValue)?.qualifier)} · +{Math.round(timeToPeakMin)}m
           </Badge>
         )}
         {!isNarrow && riseBadge && (
@@ -240,7 +240,7 @@ export default function MealReviewChart({
             <Badge tone="neutral">Start {formatGlucoseReading(startValue)}</Badge>
           )}
           {showPeakBadge && (
-            <Badge tone="peak">Peak {formatGlucoseReading(resolvedPeakValue)} · +{Math.round(timeToPeakMin)}m</Badge>
+            <Badge tone="peak">Peak {formatGlucoseReading(resolvedPeakValue, points.find(p => p.time === resolvedPeakTime && p.value === resolvedPeakValue)?.qualifier)} · +{Math.round(timeToPeakMin)}m</Badge>
           )}
           {showRiseBadge && (
             <Badge tone={deltaFromBaseline > 0 ? "rise" : "drop"}>{formatGlucoseDelta(deltaFromBaseline)} rise</Badge>

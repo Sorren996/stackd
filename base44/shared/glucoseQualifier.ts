@@ -25,7 +25,7 @@ export function glucoseReadingState(value: unknown, qualifier?: unknown): "low" 
   const q = String(qualifier ?? "").trim().toLowerCase();
   if (q === "low") return "low";
   if (q === "high") return "high";
-  const n = Number(value);
+  const n = value == null || String(value).trim() === '' ? NaN : Number(value);
   if (!Number.isFinite(n)) return null;
   if (n < GLUCOSE_REPORTED_MIN) return "low";
   if (n > GLUCOSE_REPORTED_MAX) return "high";
@@ -49,7 +49,7 @@ export function formatGlucoseReadingValue(
   const state = glucoseReadingState(value, qualifier);
   if (state === "low") return { text: "LOW", unit: "" };
   if (state === "high") return { text: "HIGH", unit: "" };
-  const n = Number(value);
+  const n = value == null || String(value).trim() === '' ? NaN : Number(value);
   if (!Number.isFinite(n)) return { text: "-", unit: "" };
   const mmol = String(units ?? "").toLowerCase() === "mmol/l";
   return {
@@ -79,6 +79,7 @@ export function qualifySourceReading(raw: unknown): { value: number; qualifier: 
   if (raw == null) return null;
   if (typeof raw === "string") {
     const word = raw.trim().toLowerCase();
+    if (!word) return null;
     if (word === "low") return { value: GLUCOSE_REPORTED_MIN, qualifier: "low" };
     if (word === "high") return { value: GLUCOSE_REPORTED_MAX, qualifier: "high" };
   }

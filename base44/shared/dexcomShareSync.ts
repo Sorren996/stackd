@@ -2,6 +2,7 @@
 // syncDexcomGlucose function can run Share + API V3 in a single pass.
 // Identical behavior to the original fetchDexcomShareReadings per-connection loop.
 
+import { qualifySourceReading } from './glucoseQualifier.ts';
 import { notifyAfterPersist } from "./notificationIngest.ts";
 import { projectAfterPersist } from "./projectionGeneration.ts";
 import { upsertReadings, reconcileReadings } from "./readingPersistence.ts";

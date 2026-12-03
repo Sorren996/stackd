@@ -61,15 +61,15 @@ function rangeFor(point) {
 /** Every string this card will show, used by the aria-live announcements. */
 export function projectionCardCopy(point) {
   if (!point) return null;
-  const value = formatGlucoseReading(point.value);
-  const unit = glucoseReadingUnit(point.value);
+  const value = formatGlucoseReading(point.value, point.qualifier);
+  const unit = glucoseReadingUnit(point.value, point.qualifier);
   return {
     eyebrow: eyebrowFor(point),
     value,
     unit,
     // The spoken label reads as one sentence. LOW and HIGH are spoken as
     // "below 40" and "above 400", because the word alone is ambiguous.
-    valueLabel: glucoseReadingSpoken(point.value),
+    valueLabel: glucoseReadingSpoken(point.value, point.qualifier),
     range: rangeFor(point),
   };
 }

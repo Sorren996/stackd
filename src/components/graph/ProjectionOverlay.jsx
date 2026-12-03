@@ -107,7 +107,7 @@ export default function ProjectionOverlay({
       const run = future ? futureRun : runs[selected?.run ?? 0] || [];
       // No interpolation across genuine reading gaps.
       const onRun = run.length && centreTime >= run[0].time && centreTime <= run[run.length - 1].time;
-      const y = onRun ? monotoneXValue(future ? futureGeometry : runGeometry[selected?.run ?? 0], centreX)
+      const y = selected?.qualifier || selected?.value < 40 || selected?.value > 400 ? yOf(plotOf(selected)) : onRun ? monotoneXValue(future ? futureGeometry : runGeometry[selected?.run ?? 0], centreX)
         : selected ? yOf(plotOf(selected)) : null;
       // A reading the sensor reported as LOW or HIGH rests on the boundary
       // line, so the marker itself says which side of the scale it is on.
@@ -119,7 +119,7 @@ export default function ProjectionOverlay({
       }
       if (scaleMarkRef.current) {
         scaleMarkRef.current.style.display = scaleState ? "" : "none";
-        scaleMarkRef.current.setAttribute("transform", scaleState === "high" ? "scale(1 -1)" : "");
+        scaleMarkRef.current.setAttribute("transform", scaleState === "low" ? "scale(1 -1)" : "");
       }
       // Report centreTime on every frame, even between two sample identities,
       // so zoom anchoring and the marker always share the exact centre.

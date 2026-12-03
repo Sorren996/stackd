@@ -12,6 +12,10 @@ export default function updateGlucoseTicker(root, value, animate = false) {
     root.textContent = '';
     const word = document.createElement('span');
     word.style.cssText = 'display:inline-block;white-space:nowrap;font-variant-numeric:tabular-nums';
+    word.style.width = '3ch';
+    word.style.fontSize = text === 'HIGH' ? '0.68em' : '0.82em';
+    word.setAttribute('aria-label', text === 'HIGH' ? 'above 400' : 'below 40');
+    word.setAttribute('role', 'img');
     word.textContent = text;
     root.append(word);
     return;

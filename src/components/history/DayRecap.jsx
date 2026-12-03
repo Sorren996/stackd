@@ -50,7 +50,7 @@ export default function DayRecap({
     () =>
       (glucose || []).map((reading) => ({
         time: new Date(reading.recorded_at).getTime(),
-        value: Number(reading.value),
+        value: Number(reading.value), qualifier: reading.value_qualifier,
       })),
     [glucose]
   );

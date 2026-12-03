@@ -172,10 +172,11 @@ export default function MealReviewView({ meals = null, mealInsight = null, gluco
   const headlineItalic = period ? "so far" : null;
 
   const glucoseNow = primary?.latestGlucose ?? primary?.startGlucose ?? null;
+  const currentQualifier = readings.find(r => Date.parse(r.recorded_at) === latestReadingTime && Number(r.value) === glucoseNow)?.value_qualifier;
   const reading = Number.isFinite(glucoseNow)
     ? {
-        value: formatGlucoseReading(glucoseNow),
-        unit: glucoseReadingUnit(glucoseNow),
+        value: formatGlucoseReading(glucoseNow, currentQualifier),
+        unit: glucoseReadingUnit(glucoseNow, currentQualifier),
         trend: showDirection ? trendPhrase : null,
         freshness: latestReadingTime != null ? formatReadingAge(latestReadingTime) : null,
       }
@@ -206,7 +207,7 @@ export default function MealReviewView({ meals = null, mealInsight = null, gluco
   if (singleMeal && Number.isFinite(primary.peakOutcome) && Number.isFinite(analysis.timeToPeakMin)) {
     stats.push({
       label: "Peak",
-      value: `${formatGlucoseReading(primary.peakOutcome)} · ${formatSpanWords(analysis.timeToPeakMin)} after this meal`,
+      value: `${formatGlucoseReading(primary.peakOutcome, readings.find(r => Number(r.value) === primary.peakOutcome && Date.parse(r.recorded_at) >= windowFrom && Math.abs(Date.parse(r.recorded_at) - windowFrom - analysis.timeToPeakMin * 60000) <= 30000)?.value_qualifier)} · ${formatSpanWords(analysis.timeToPeakMin)} after this meal`,
     });
   }
 

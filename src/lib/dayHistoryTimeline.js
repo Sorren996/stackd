@@ -23,6 +23,7 @@ export function normalizeDayReadings(glucose) {
       id: reading.id,
       time: new Date(reading.recorded_at).getTime(),
       value: Number(reading.value),
+      ...(reading.value_qualifier ? {value_qualifier: reading.value_qualifier} : {}),
     }))
     .filter((reading) => Number.isFinite(reading.time) && Number.isFinite(reading.value))
     .sort((a, b) => a.time - b.time);
@@ -32,7 +33,7 @@ export function normalizeDayReadings(glucose) {
 export function findLowestReading(glucose) {
   const readings = normalizeDayReadings(glucose);
   if (!readings.length) return null;
-  return readings.reduce((lowest, reading) => (reading.value < lowest.value ? reading : lowest));
+  return readings.reduce((lowest, reading) => (reading.value < lowest.value || (reading.value === lowest.value && reading.value_qualifier === 'low' && lowest.value_qualifier !== 'low') ? reading : lowest));
 }
 
 export function isRescueCarb(carb) {
@@ -89,7 +90,7 @@ export function buildDayHistoryEvents({ carbs, insulin, glucose, targetLow }) {
       isLow,
       time: reading.time,
       title: isLow ? "Low glucose reading" : "Lowest reading",
-      value: reading.value,
+      value: reading.value, value_qualifier: reading.value_qualifier,
       recordId: reading.id,
     });
   }

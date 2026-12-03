@@ -89,8 +89,8 @@ export function buildScrubEntries({ segments = [], trajectory = [], abstained = 
         plotValue: plotValueOf(value),
         qualifier: null,
         minOffset: Number.isFinite(Number(point?.min_offset)) ? Number(point.min_offset) : null,
-        lower: Number.isFinite(Number(point?.lower)) ? Math.round(Number(point.lower)) : null,
-        upper: Number.isFinite(Number(point?.upper)) ? Math.round(Number(point.upper)) : null,
+        lower: point.lower != null && Number.isFinite(Number(point.lower)) ? Number(point.lower) : null,
+        upper: point.upper != null && Number.isFinite(Number(point.upper)) ? Number(point.upper) : null,
       };
     })
     .filter(Boolean)

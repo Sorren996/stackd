@@ -74,8 +74,8 @@ export default function DaySummary({ metrics, daySummary, manualCount, hasCGM, t
           </span>
         </div>
         <div className="grid grid-cols-2 gap-2.5">
-          <Metric label="Highest" value={formatGlucoseReading(metrics.max)} unit={glucoseReadingUnit(metrics.max)} accent={GLUCOSE_STATUS_COLORS.high} />
-          <Metric label="Lowest" value={formatGlucoseReading(metrics.min)} unit={glucoseReadingUnit(metrics.min)} accent={GLUCOSE_STATUS_COLORS.low} />
+          <Metric label="Highest" value={formatGlucoseReading(metrics.max, metrics.maxQualifier)} unit={glucoseReadingUnit(metrics.max, metrics.maxQualifier)} accent={GLUCOSE_STATUS_COLORS.high} />
+          <Metric label="Lowest" value={formatGlucoseReading(metrics.min, metrics.minQualifier)} unit={glucoseReadingUnit(metrics.min, metrics.minQualifier)} accent={GLUCOSE_STATUS_COLORS.low} />
         </div>
       </div>
     );
@@ -104,8 +104,8 @@ export default function DaySummary({ metrics, daySummary, manualCount, hasCGM, t
         </div>
       </div>
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        <Metric label="Highest" value={formatGlucoseReading(metrics.max)} unit={glucoseReadingUnit(metrics.max)} accent={GLUCOSE_STATUS_COLORS.high} />
-        <Metric label="Lowest" value={formatGlucoseReading(metrics.min)} unit={glucoseReadingUnit(metrics.min)} accent={GLUCOSE_STATUS_COLORS.low} />
+        <Metric label="Highest" value={formatGlucoseReading(metrics.max, metrics.maxQualifier)} unit={glucoseReadingUnit(metrics.max, metrics.maxQualifier)} accent={GLUCOSE_STATUS_COLORS.high} />
+        <Metric label="Lowest" value={formatGlucoseReading(metrics.min, metrics.minQualifier)} unit={glucoseReadingUnit(metrics.min, metrics.minQualifier)} accent={GLUCOSE_STATUS_COLORS.low} />
         <Metric label="Above range" value={formatDuration(metrics.aboveMs)} accent={GLUCOSE_STATUS_COLORS.high} />
         <Metric label="Below range" value={formatDuration(metrics.belowMs)} accent={GLUCOSE_STATUS_COLORS.low} />
       </div>

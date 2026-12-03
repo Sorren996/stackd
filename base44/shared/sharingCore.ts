@@ -307,6 +307,7 @@ export function invitationIsRedeemable(
 // ── Glucose payload ────────────────────────────────────────────────────────
 
 export interface ReadingLike {
+  value_qualifier?: 'low' | 'high' | null;
   id?: string;
   value?: number;
   recorded_at?: string;
@@ -689,6 +690,7 @@ export function projectResource(resource: Resource, ctx: ProjectionContext): Pro
     const shape = (r: ReadingLike) => ({
       id: r.id,
       value: Number(r.value),
+      value_qualifier: r.value_qualifier ?? null,
       recorded_at: r.recorded_at,
       source: r.source,
       trend: r.trend ?? null,

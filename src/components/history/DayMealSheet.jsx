@@ -3,7 +3,7 @@ import { format } from "date-fns";
 import { ChevronRight } from "lucide-react";
 import HistoricalSheet from "./HistoricalSheet";
 import DayGlucoseLine from "./DayGlucoseLine";
-import { formatGlucose, glucoseUnitLabel } from "@/lib/glucoseUnits";
+import { formatGlucoseReading, glucoseReadingUnit } from "@/lib/glucoseUnits";
 
 const MIN_MS = 60 * 1000;
 const HOUR_MS = 60 * MIN_MS;
@@ -59,7 +59,7 @@ export default function DayMealSheet({ open, onClose, meal, glucose, targetLow, 
     const points = (Array.isArray(glucose) ? glucose : [])
       .map((reading) => ({
         time: new Date(reading.recorded_at).getTime(),
-        value: Number(reading.value),
+        value: Number(reading.value), qualifier: reading.value_qualifier,
       }))
       .filter((reading) => Number.isFinite(reading.time) && Number.isFinite(reading.value))
       .sort((a, b) => a.time - b.time)
@@ -79,7 +79,7 @@ export default function DayMealSheet({ open, onClose, meal, glucose, targetLow, 
   const title = record.food_name || record.name || "Meal";
   const time = format(new Date(mealMs), "h:mm a");
   const carbs = Math.round(Number(record.carbs) || 0);
-  const unit = glucoseUnitLabel();
+
 
   return (
     <HistoricalSheet
@@ -112,13 +112,13 @@ export default function DayMealSheet({ open, onClose, meal, glucose, targetLow, 
       <div className="pt-3">
         <Row
           label="Before the meal"
-          value={outcome ? formatGlucose(outcome.startingGlucose) : null}
-          unit={unit}
+          value={outcome ? formatGlucoseReading(outcome.startingGlucose, outcome.startingQualifier) : null}
+          unit={glucoseReadingUnit(outcome?.startingGlucose, outcome?.startingQualifier)}
         />
         <Row
           label={window.complete ? "Highest afterward" : "Highest so far"}
-          value={outcome ? formatGlucose(outcome.peakGlucose) : null}
-          unit={unit}
+          value={outcome ? formatGlucoseReading(outcome.peakGlucose, outcome.peakQualifier) : null}
+          unit={glucoseReadingUnit(outcome?.peakGlucose, outcome?.peakQualifier)}
           qualified={
             !outcome
               ? "There are not enough readings around this meal to show a value."

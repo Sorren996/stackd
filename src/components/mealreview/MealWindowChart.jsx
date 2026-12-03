@@ -63,7 +63,7 @@ export default function MealWindowChart({
   const { segments, highPoint, domain, end } = useMemo(() => {
     const windowEnd = Math.min(Number.isFinite(now) ? now : Date.now(), Number.isFinite(to) ? to : Date.now());
     const raw = (Array.isArray(glucoseReadings) ? glucoseReadings : [])
-      .map((r) => ({ time: new Date(r.recorded_at).getTime(), value: Number(r.value) }))
+      .map((r) => ({ time: new Date(r.recorded_at).getTime(), value: Number(r.value), qualifier: r.value_qualifier }))
       .filter((r) => Number.isFinite(r.time) && Number.isFinite(r.value) && r.time >= from && r.time <= windowEnd)
       .sort((a, b) => a.time - b.time);
 
@@ -149,7 +149,7 @@ export default function MealWindowChart({
   });
 
   const highCaption = highPoint
-    ? `${peakMode === "highest" ? "Highest so far" : "Peak"} ${formatGlucoseReading(highPoint.value)}${
+    ? `${peakMode === "highest" ? "Highest so far" : "Peak"} ${formatGlucoseReading(highPoint.value, highPoint.qualifier)}${
         Number.isFinite(timeToPeakMin) ? ` · ${Math.round(timeToPeakMin)} min` : ""
       }`
     : null;

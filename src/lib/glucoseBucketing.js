@@ -14,6 +14,8 @@ export function bucketGlucoseForCandles(readings, domainStart, domainEnd, bucket
       const values = inRange.map((r) => r.value);
       buckets.push({
         time: t,
+        highQualifier: inRange.find(r => r.value === Math.max(...values) && (r.qualifier ?? r.value_qualifier) === 'high') ? 'high' : inRange.every(r => (r.qualifier ?? r.value_qualifier) === 'low') ? 'low' : null,
+        lowQualifier: inRange.find(r => r.value === Math.min(...values) && (r.qualifier ?? r.value_qualifier) === 'low') ? 'low' : inRange.every(r => (r.qualifier ?? r.value_qualifier) === 'high') ? 'high' : null,
         high: Math.max(...values),
         low: Math.min(...values),
         avg: Math.round(values.reduce((a, b) => a + b, 0) / values.length),

@@ -95,7 +95,7 @@ export default function CurrentGlucoseCard({
             ref={tickerRef}
             ariaHidden
             initialValue={readingText}
-            className="text-4xl font-black leading-none tabular-nums"
+            className="font-display text-4xl font-black leading-none tabular-nums"
             style={{ color: "#3f3830" }} />
         </> :
 

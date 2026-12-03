@@ -12,7 +12,7 @@ import {
 } from "recharts";
 import { format } from "date-fns";
 import { buildGlucoseSegments } from "@/lib/glucoseSeries";
-import { formatGlucose, glucoseUnitLabel } from "@/lib/glucoseUnits";
+import { formatGlucose, formatGlucoseReading, glucosePlotValue, glucoseReadingUnit, glucoseUnitLabel } from "@/lib/glucoseUnits";
 
 const HOUR_MS = 60 * 60 * 1000;
 const MIN_MS = 60 * 1000;
@@ -31,8 +31,8 @@ function Readout({ active, payload }) {
       className="rounded-lg px-2 py-1 text-[11px] shadow-sm"
       style={{ background: "#fdf9f2", border: "1px solid #eadccf", color: "#3f3830" }}
     >
-      <span className="font-semibold tabular-nums">{formatGlucose(point.value)}</span>{" "}
-      <span style={{ color: "#746959" }}>{glucoseUnitLabel()}</span>
+      <span className="font-semibold tabular-nums">{formatGlucoseReading(point.payload.raw, point.payload.qualifier)}</span>{" "}
+      <span style={{ color: "#746959" }}>{glucoseReadingUnit(point.payload.raw, point.payload.qualifier)}</span>
       <span className="pl-1.5 tabular-nums" style={{ color: "#746959" }}>
         {format(new Date(point.payload.x), "h:mm a")}
       </span>
@@ -62,7 +62,7 @@ export default function DayGlucoseLine({
 }) {
   const series = useMemo(() => {
     const inWindow = (Array.isArray(points) ? points : [])
-      .map((point) => ({ time: Number(point.time), value: Number(point.value) }))
+      .map((point) => ({ time: Number(point.time), value: Number(point.value), qualifier: point.qualifier ?? point.value_qualifier }))
       .filter(
         (point) =>
           Number.isFinite(point.time) &&
@@ -84,7 +84,7 @@ export default function DayGlucoseLine({
         return;
       }
       lines.push(key);
-      segment.forEach((point) => rows.push({ x: point.time, [key]: point.value }));
+      segment.forEach((point) => rows.push({ x: point.time, [key]: glucosePlotValue(point.value), raw: point.value, qualifier: point.qualifier }));
     });
     rows.sort((a, b) => a.x - b.x);
 

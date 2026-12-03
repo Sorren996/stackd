@@ -3,6 +3,7 @@
 // Identical behavior to the original fetchDexcomReadings per-connection loop.
 
 import { DEXCOM_TOKEN_URL, DEXCOM_API_BASE } from "./dexcomConfig.ts";
+import { qualifySourceReading } from './glucoseQualifier.ts';
 import { notifyAfterPersist } from "./notificationIngest.ts";
 import { projectAfterPersist } from "./projectionGeneration.ts";
 import { upsertReadings, reconcileReadings } from "./readingPersistence.ts";

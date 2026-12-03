@@ -2,7 +2,7 @@ import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { BookOpen, Calculator, Check, CheckCircle2, ChevronDown, Clock, Droplet, Info, Plus, Shield, Sprout, X } from "lucide-react";
 import MealUsualResponse from "@/components/insulin/MealUsualResponse";
-import { formatGlucose, formatGlucoseAbsDelta, glucoseUnitLabel, glucoseDeltaUnit } from "@/lib/glucoseUnits";
+import { formatGlucoseReading, formatGlucoseAbsDelta, glucoseReadingUnit, glucoseDeltaUnit } from "@/lib/glucoseUnits";
 
 const PALETTE = {
   green: "#5b6550",
@@ -277,8 +277,8 @@ export default function MealBalanceTooltip({ mealInsight, open, onClose, monitor
               <div className="mt-2 flex items-end justify-between gap-2">
                 <div className="min-w-0">
                   <p className="flex items-baseline gap-1.5">
-                    <span className="text-3xl font-black leading-none text-white">{formatGlucose(glucoseNow)}</span>
-                    <span className="text-[11px] font-medium text-white/40">{glucoseUnitLabel()}</span>
+                    <span className="text-3xl font-black leading-none text-white">{formatGlucoseReading(glucoseNow)}</span>
+                    <span className="text-[11px] font-medium text-white/40">{glucoseReadingUnit(glucoseNow)}</span>
                     {trendArrow && (
                       <span role="img" aria-label={glucoseTrend?.word} className="ml-0.5 text-lg font-bold" style={{ color: glucoseTrend?.color || PALETTE.muted }}>
                         {trendArrow}
@@ -314,7 +314,7 @@ export default function MealBalanceTooltip({ mealInsight, open, onClose, monitor
             <SummaryCell label="Logged" value={`${fmtUnits(loggedUnits)}u`} />
             <SummaryCell
               label="Peak"
-              value={Number.isFinite(peakOutcome) ? formatGlucose(peakOutcome) : "-"}
+              value={Number.isFinite(peakOutcome) ? formatGlucoseReading(peakOutcome) : "-"}
               sub={peakAfterMs !== null ? `${formatElapsed(peakAfterMs)} after` : null}
             />
           </div>

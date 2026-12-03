@@ -42,8 +42,8 @@ export function val(stat) {
  * A reading extreme (a low or a high), never an average: below 40 and above
  * 400 read LOW and HIGH, because Dexcom reported no measurement there.
  */
-export function valReading(stat) {
-  return formatGlucoseReading(stat);
+export function valReading(stat, qualifier) {
+  return formatGlucoseReading(stat, qualifier);
 }
 
 export function unit() {

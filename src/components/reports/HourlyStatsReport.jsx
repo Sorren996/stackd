@@ -37,7 +37,7 @@ export default function HourlyStatsReport({ reports }) {
             {[
               { label: "Avg", f: (v) => (v ? val(v.mean) : "—"), u: true },
               { label: "In target", f: (v) => (v ? `${v.target}%` : "—") },
-              { label: "Low–High", f: (v) => (v ? `${valReading(v.min)}–${valReading(v.max)}` : "—"), tiny: true },
+              { label: "Low–High", f: (v) => (v ? `${valReading(v.min, v.minQualifier)}–${valReading(v.max, v.maxQualifier)}` : "—"), tiny: true },
               { label: "CV", f: (v) => (v ? `${v.cv?.toFixed?.(0) ?? v.cv}%` : "—") },
               { label: "Reads", f: (v) => (v ? v.count : "—") },
             ].map((row, ri) => (

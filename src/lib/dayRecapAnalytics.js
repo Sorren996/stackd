@@ -10,14 +10,14 @@ import {
 import { aggregateStats } from "@/lib/historyAggregations";
 import { hasDelayedRise } from "@/lib/mealMonitoring";
 import { getGlucoseBeforeMeal } from "@/lib/glucoseBeforeMeal";
-import { formatGlucose, formatGlucoseDelta, formatGlucoseAbsDelta, glucoseUnitLabel, glucoseDeltaUnit } from "@/lib/glucoseUnits";
+import { formatGlucoseReading, formatGlucoseDelta, formatGlucoseAbsDelta, glucoseReadingUnit, glucoseDeltaUnit } from "@/lib/glucoseUnits";
 
 const HOUR_MS = 60 * 60 * 1000;
 const MIN_MS = 60 * 1000;
 
 function normalizeReadings(glucose) {
   return (glucose || [])
-    .map((g) => ({ time: new Date(g.recorded_at).getTime(), value: Number(g.value) }))
+    .map((g) => ({ time: new Date(g.recorded_at).getTime(), value: Number(g.value), qualifier: g.value_qualifier }))
     .filter((r) => Number.isFinite(r.time) && Number.isFinite(r.value))
     .sort((a, b) => a.time - b.time);
 }
@@ -74,6 +74,7 @@ export function computeMealOutcomes(carbs, insulin, glucose) {
         carbs: Number(carb.carbs) || 0,
         insulinUnits: insulinUnits > 0 ? insulinUnits : null,
         insulinTypes: associatedInsulin.map((d) => d.insulin_type),
+        startingQualifier: startingReading.qualifier, peakQualifier: peak.qualifier,
         startingGlucose: startingReading.value,
         peakGlucose: peak.value,
         peakTime: peak.time,
@@ -347,7 +348,7 @@ export function buildDayTimeline(glucose, carbs, insulin, metrics, recovery, tar
       type: "peak",
       time: metrics.peakTime,
       label: "Glucose peak",
-      detail: `${formatGlucose(metrics.max)} ${glucoseUnitLabel()}`,
+      detail: `${formatGlucoseReading(metrics.max, metrics.maxQualifier)} ${glucoseReadingUnit(metrics.max, metrics.maxQualifier)}`.trim(),
     });
   }
 
@@ -357,7 +358,7 @@ export function buildDayTimeline(glucose, carbs, insulin, metrics, recovery, tar
       type: "low",
       time: metrics.lowTime,
       label: "Glucose low",
-      detail: `${formatGlucose(metrics.min)} ${glucoseUnitLabel()}`,
+      detail: `${formatGlucoseReading(metrics.min, metrics.minQualifier)} ${glucoseReadingUnit(metrics.min, metrics.minQualifier)}`.trim(),
     });
   }
 
@@ -398,7 +399,7 @@ export function buildDayTimeline(glucose, carbs, insulin, metrics, recovery, tar
       type: "recovery",
       time: recovery.recoveryTime,
       label: "Recovery",
-      detail: `${formatGlucose(recovery.recoveryValue)} ${glucoseUnitLabel()}`,
+      detail: `${formatGlucoseReading(recovery.recoveryValue)} ${glucoseReadingUnit(recovery.recoveryValue)}`.trim(),
     });
   }
 

@@ -65,6 +65,15 @@ function stddevSamples(values, mean) {
   return Math.sqrt(sumSq / (values.length - 1));
 }
 
+function extremaLabels(points, stats) {
+  const label = (value, preferred) => {
+    const tied = points.filter(p => p.value === value);
+    const state = tied.find(p => p.value_qualifier === preferred)?.value_qualifier ?? (tied.every(p => p.value_qualifier === tied[0]?.value_qualifier) ? tied[0]?.value_qualifier : null);
+    return state ?? null;
+  };
+  return {min: stats.min, max: stats.max, minQualifier: label(stats.min, 'low'), maxQualifier: label(stats.max, 'high')};
+}
+
 function statsFromValues(values) {
   const n = values.length;
   if (!n) return null;
@@ -137,7 +146,7 @@ export function aggregateByDay(readings, tzOffsetMinutes) {
     const v = Number(r.value);
     if (!date || min == null || !Number.isFinite(v)) continue;
     if (!byDate[date]) byDate[date] = { values: [], dexcomCount: 0 };
-    byDate[date].values.push({ min, value: v });
+    byDate[date].values.push({ min, value: v, value_qualifier: r.value_qualifier });
     if (r.source === "dexcom" || r.source === "dexcom_share") byDate[date].dexcomCount += 1;
   }
   const orderedDates = Object.keys(byDate).sort();
@@ -273,8 +282,7 @@ export function dayDetail(date, day, targetLow, targetHigh) {
     stats: stats
       ? {
           count: stats.count,
-          min: Math.round(stats.min),
-          max: Math.round(stats.max),
+          ...extremaLabels(day.values, stats),
           mean: Math.round(stats.mean * 10) / 10,
           sd: Math.round(stats.sd * 10) / 10,
           cv: Math.round(stats.cv * 10) / 10,
@@ -315,7 +323,7 @@ export function computeReports(raw) {
     const date = localDayKey(new Date(r.recorded_at).getTime(), tzOffsetMinutes);
     if (!date) continue;
     if (!manualByDate[date]) manualByDate[date] = [];
-    manualByDate[date].push({ time: r.recorded_at, value: Number(r.value) });
+    manualByDate[date].push({ time: r.recorded_at, value: Number(r.value), value_qualifier: r.value_qualifier });
   }
 
   const daysWithDataDates = currentAgg.orderedDates.filter((d) => hasDayData(currentAgg.byDate[d]));
@@ -643,11 +651,13 @@ function buildDailyStats(agg, bandCountsFn) {
       for (const pt of agg.byDate[date].values) {
         const isDay = pt.min >= DAYTIME_START_MIN && pt.min < DAYTIME_END_MIN;
         if (isDay !== inDaytime) continue;
-        byDow[dow].push(pt.value);
+        byDow[dow].push(pt);
       }
     }
     const cols = {};
     for (const dow of dayCols) {
+      const pts = byDow[dow];
+      byDow[dow] = pts.map(p => p.value);
       const st = statsFromValues(byDow[dow]);
       if (!st) { cols[dow] = null; continue; }
       cols[dow] = {
@@ -657,8 +667,7 @@ function buildDailyStats(agg, bandCountsFn) {
         low: Math.round((bandCountsFn(byDow[dow].map((v) => ({ value: v })))[1] / byDow[dow].length) * 100),
         veryLow: Math.round((bandCountsFn(byDow[dow].map((v) => ({ value: v })))[0] / byDow[dow].length) * 100),
         count: st.count,
-        min: Math.round(st.min),
-        max: Math.round(st.max),
+        ...extremaLabels(pts, st),
         mean: Math.round(st.mean * 10) / 10,
         sd: Math.round(st.sd * 10) / 10,
         q25: Math.round(st.q25),
@@ -702,8 +711,7 @@ function buildHourlyStats(agg) {
         low: pts.length ? Math.round((bandCountsPerPt(pts)[1] / pts.length) * 100) : 0,
         veryLow: pts.length ? Math.round((bandCountsPerPt(pts)[0] / pts.length) * 100) : 0,
         count: st.count,
-        min: Math.round(st.min),
-        max: Math.round(st.max),
+        ...extremaLabels(pts, st),
         mean: Math.round(st.mean * 10) / 10,
         sd: Math.round(st.sd * 10) / 10,
         q25: Math.round(st.q25),

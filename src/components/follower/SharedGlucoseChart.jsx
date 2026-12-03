@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { buildGlucoseSegments } from "@/lib/glucoseSeries";
+import { glucosePlotValue } from '@/lib/glucoseUnits';
 import { monotoneXPath } from "@/lib/monotonePath";
 import { formatSharedHourTick } from "@/lib/sharing/sharedTimeFormat";
 
@@ -43,7 +44,7 @@ export default function SharedGlucoseChart({ readings, targetLow, targetHigh }) 
     );
   }
 
-  const values = points.map((p) => Number(p.value));
+  const values = points.map((p) => glucosePlotValue(p.value));
   const lows = Number.isFinite(Number(targetLow)) ? [Number(targetLow)] : [];
   const highs = Number.isFinite(Number(targetHigh)) ? [Number(targetHigh)] : [];
   const minY = Math.max(40, Math.floor(Math.min(...values, ...lows) - 20));
@@ -51,7 +52,7 @@ export default function SharedGlucoseChart({ readings, targetLow, targetHigh }) 
   const span = Math.max(1, maxY - minY);
   const plotH = ROW_HEIGHT - TOP - BOTTOM;
 
-  const yFor = (v) => TOP + plotH - ((v - minY) / span) * plotH;
+  const yFor = (v) => TOP + plotH - ((glucosePlotValue(v) - minY) / span) * plotH;
   const xFor = (i) => i * SPACING + SPACING / 2;
   const width = points.length * SPACING;
 

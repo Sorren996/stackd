@@ -112,6 +112,7 @@ export function glucoseReadingState(mgdl, qualifier = null) {
   const q = String(qualifier ?? "").trim().toLowerCase();
   if (q === "low") return "low";
   if (q === "high") return "high";
+  if (mgdl == null || String(mgdl).trim() === '') return null;
   const n = Number(mgdl);
   if (!Number.isFinite(n)) return null;
   if (n < GLUCOSE_REPORTED_MIN) return "low";
@@ -127,7 +128,7 @@ export function formatGlucoseReading(mgdl, qualifier = null) {
   const state = glucoseReadingState(mgdl, qualifier);
   if (state === "low") return "LOW";
   if (state === "high") return "HIGH";
-  return formatGlucose(mgdl);
+  return mgdl == null || String(mgdl).trim() === '' ? '-' : formatGlucose(mgdl);
 }
 
 /**

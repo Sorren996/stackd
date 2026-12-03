@@ -28,7 +28,7 @@ function StatTable({ ds, mode }) {
     },
     {
       label: "Low–High",
-      f: (c) => (c ? `${valReading(c.min)}–${valReading(c.max)}` : "—"),
+      f: (c) => (c ? `${valReading(c.min, c.minQualifier)}–${valReading(c.max, c.maxQualifier)}` : "—"),
       tiny: true,
     },
     {

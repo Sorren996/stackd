@@ -94,6 +94,11 @@ describe("day timeline events", () => {
     assert.ok(!isRescueCarb(carbs[0]));
   });
 
+  test("a reported LOW wins a tie with a measured 40 and survives the timeline", () => {
+    const rows = glucose.slice(0, 2).map((r, i) => ({...r, value: 40, value_qualifier: i ? 'low' : null}));
+    assert.equal(findLowestReading(rows).value_qualifier, 'low');
+    assert.ok(buildDayHistoryEvents({carbs: [], insulin: [], glucose: rows, targetLow: 70}).events.some(e => e.value_qualifier === 'low'));
+  });
   test("reports the day's lowest real reading", () => {
     assert.deepEqual(findLowestReading(glucose), { id: "r3", time: at("16:20:00"), value: 54 });
     assert.equal(findLowestReading([]), null);

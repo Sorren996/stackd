@@ -31,7 +31,7 @@ import {
 } from '../../shared/sharingAccess.ts';
 
 const CHANNELS = ['email', 'sms'];
-const MGDL_PER_MMOL = 18.0182;
+import { formatGlucoseReadingValue } from '../../shared/glucoseQualifier.ts';
 
 function formatReadingTime(iso: string, timeZone: string | null): string {
   try {
@@ -116,8 +116,7 @@ export default async function (req: Request): Promise<Response> {
     const priorByKey: Record<string, any> = {};
     for (const row of priorRows) priorByKey[`${row.event_key}|${row.channel}`] = row;
 
-    const units = settings?.glucose_units === 'mmol/L' ? 'mmol/L' : 'mg/dL';
-    const displayValue = units === 'mmol/L' ? (value / MGDL_PER_MMOL).toFixed(1) : String(Math.round(value));
+    const { text: displayValue, unit: units } = formatGlucoseReadingValue(value, reading.value_qualifier, settings?.glucose_units);
     const timeZone = settings?.timezone || null;
     const readingTime = formatReadingTime(reading.recorded_at, timeZone);
     const eventId = reading.id;
