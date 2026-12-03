@@ -26,7 +26,10 @@ export function useDexcomConnection() {
   });
 
   const connection = data?.[0];
+  // A paused source is not a connected source: it is never polled, so it must
+  // not gate the hero, the chart or manual logging as if readings were flowing.
   const connected = !!connection && connection.status === "connected";
+  const paused = !!connection && connection.status === "paused";
 
   // A sensor and hand-entered readings never share the same line. The moment a
   // connection is established or re-established, hand-logging steps aside —
@@ -41,5 +44,5 @@ export function useDexcomConnection() {
       .catch(() => {});
   }, [connected, connection?.id, queryClient]);
 
-  return { connected, connection, isLoading };
+  return { connected, paused, connection, isLoading };
 }

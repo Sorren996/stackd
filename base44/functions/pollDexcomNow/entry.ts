@@ -100,12 +100,16 @@ export default async function (req: Request): Promise<Response> {
     );
 
     // ── Update connection sync health ────────────────────
+    const rateLimited = result.rate_limited === true || result.status === "deferred_rate_limit";
     const statusPatch: any = {
       last_sync_status: result.status,
-      last_sync_error: result.status === "error" ? (result.error || "Unknown error") : null,
+      last_sync_error: !rateLimited && result.status === "error" ? (result.error || "Unknown error") : null,
     };
 
-    if (result.status === "error" && (result.auth_status === "failed_invalid_credentials" || result.auth_status === "failed")) {
+    if (rateLimited) {
+      // A shared read limit is a "slow down", not a broken connection.
+      statusPatch.status = "connected";
+    } else if (result.status === "error" && (result.auth_status === "failed_invalid_credentials" || result.auth_status === "failed")) {
       statusPatch.status = "error";
     } else if (result.status !== "error") {
       statusPatch.status = "connected";

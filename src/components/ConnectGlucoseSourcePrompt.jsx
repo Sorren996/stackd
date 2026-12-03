@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Radio, ChevronRight, AlertCircle } from "lucide-react";
+import { Radio, ChevronRight, AlertCircle, Pause } from "lucide-react";
 
 // Warm, non-blocking invitation to connect a glucose source. Shows on the
 // Dashboard when no Dexcom connection is active — whether the user has never
@@ -10,18 +10,27 @@ import { Radio, ChevronRight, AlertCircle } from "lucide-react";
 export default function ConnectGlucoseSourcePrompt({ connection }) {
   const needsAttention =
     connection?.status === "error" || connection?.status === "disconnected";
+  // Paused is a choice, not a fault: never invite someone to "connect" a source
+  // they already have and deliberately switched off.
+  const paused = connection?.status === "paused";
 
-  const title = needsAttention
-    ? "Your glucose source needs a little attention"
-    : "Bring your glucose story to life";
-  const body = needsAttention
-    ? "Let's reconnect your Dexcom account so your readings can flow in gently again."
-    : "Connect your Dexcom account and your readings will flow in gently and automatically, no manual logging needed.";
-  const cta = needsAttention
-    ? "Reconnect your glucose source"
-    : "Connect your glucose source";
+  const title = paused
+    ? "Your glucose source is paused"
+    : needsAttention
+      ? "Your glucose source needs a little attention"
+      : "Bring your glucose story to life";
+  const body = paused
+    ? "Everything is saved. Resume syncing whenever you're ready and your readings will flow in again."
+    : needsAttention
+      ? "Let's reconnect your Dexcom account so your readings can flow in gently again."
+      : "Connect your Dexcom account and your readings will flow in gently and automatically, no manual logging needed.";
+  const cta = paused
+    ? "Resume syncing"
+    : needsAttention
+      ? "Reconnect your glucose source"
+      : "Connect your glucose source";
 
-  const accent = needsAttention
+  const accent = needsAttention || paused
     ? {
         border: "#eadccf",
         bg: "#fdf9f2",
@@ -51,7 +60,9 @@ export default function ConnectGlucoseSourcePrompt({ connection }) {
     >
       <div className="flex items-start gap-3">
         <div className="mt-0.5 shrink-0">
-          {needsAttention ? (
+          {paused ? (
+            <Pause className="h-4 w-4" style={{ color: accent.text }} />
+          ) : needsAttention ? (
             <AlertCircle className="h-4 w-4" style={{ color: accent.text }} />
           ) : (
             <Radio className="h-4 w-4" style={{ color: accent.text }} />

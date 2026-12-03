@@ -14,7 +14,7 @@
     },
     "last_sync_status": {
       "type": "string",
-      "description": "Result of the most recent sync attempt (synced, no_new_records, error, session_expired, etc.)"
+      "description": "Result of the most recent sync attempt (synced, no_new_records, deferred_rate_limit, paused, error, session_expired, etc.)"
     },
     "last_sync_error": {
       "type": "string",
@@ -24,11 +24,18 @@
       "type": "string",
       "enum": [
         "connected",
+        "paused",
         "disconnected",
         "error"
       ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "gray",
+        "red"
+      ],
       "default": "connected",
-      "description": "Current state of the Dexcom Share connection. Credentials are NOT stored here \u2014 they live encrypted in the server-only DexcomCredential vault."
+      "description": "Current state of the Dexcom Share connection. paused = syncing is switched off by the person; the record and the encrypted credentials stay intact, the scheduler never polls it, and it is not counted as a connected source, so it can be resumed without re-entering anything. Credentials are NOT stored here \u2014 they live encrypted in the server-only DexcomCredential vault."
     },
     "ingest_lease_token": {
       "type": "string",

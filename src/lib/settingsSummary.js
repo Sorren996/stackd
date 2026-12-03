@@ -85,6 +85,14 @@ export function statusBand({ connection, modelId, latestAtMs, remainingMs, nowMs
       to: "/settings/dexcom",
     };
   }
+  if (connection.status === "paused") {
+    return {
+      tone: "attention",
+      title: "Glucose source paused",
+      detail: "Your connection is saved. Resume syncing whenever you're ready.",
+      to: "/settings/dexcom",
+    };
+  }
   if (connection.status !== "connected") {
     return {
       tone: "attention",

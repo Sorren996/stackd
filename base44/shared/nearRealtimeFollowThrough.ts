@@ -11,6 +11,11 @@
 // twenty seconds. Ingestion dispatches the notification itself, so a reading
 // found here is alerted within one poll of existing.
 //
+// The poll set is the one the scheduled pass prepared: one entry per Dexcom
+// username, with every connection that shares that login listed as a shadow
+// owner. Share is therefore asked once per username per poll, and each
+// connection still gets its own readings written for its own account.
+//
 // Bounded on purpose:
 //   • it keeps polling for the whole budget rather than stopping at the first
 //     reading it finds — the readings published later in the same five-minute
@@ -25,13 +30,19 @@
 // value and never decides what a patient should do.
 
 import { requestDexcomRefreshIfNeeded } from "./dexcomShareSync.ts";
-import { loadDexcomCredentials } from "./dexcomCredentials.ts";
 
 const POLL_INTERVAL_MS = 20 * 1000;
 /** Leaves head-room under the five-minute request cap for the pass itself. */
 const FOLLOW_BUDGET_MS = 4.25 * 60 * 1000;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export interface FollowPollGroup {
+  username: string;
+  password: string;
+  primary: any;
+  shadowOwnerIds: string[];
+}
 
 export interface FollowThroughResult {
   attempts: number;
@@ -48,16 +59,16 @@ export interface FollowThroughResult {
 export async function followShareReadings({
   sr,
   base44,
-  connections,
+  pollGroups,
   fnStart,
 }: {
   sr: any;
   base44: any;
-  connections: any[];
+  pollGroups: FollowPollGroup[];
   fnStart: number;
 }): Promise<FollowThroughResult> {
-  const shareConnections = (connections || []).filter((conn) => conn?.created_by_id);
-  if (!shareConnections.length) return { attempts: 0, inserted: 0, stopped: "no_connections" };
+  const groups = (pollGroups || []).filter((group) => group?.primary?.created_by_id && group?.username);
+  if (!groups.length) return { attempts: 0, inserted: 0, stopped: "no_connections" };
 
   let attempts = 0;
   let inserted = 0;
@@ -66,23 +77,20 @@ export async function followShareReadings({
     await sleep(POLL_INTERVAL_MS);
     attempts += 1;
 
-    for (const conn of shareConnections) {
-      const owner = conn.created_by_id;
-      const creds = await loadDexcomCredentials(sr, owner).catch(() => null);
-      if (!creds) continue;
-
+    for (const group of groups) {
       const startedAt = Date.now();
       let result: any;
       try {
         result = await requestDexcomRefreshIfNeeded(
           sr,
           base44,
-          conn,
-          creds.username,
-          creds.password,
+          group.primary,
+          group.username,
+          group.password,
           new Date(),
           "near_real_time",
-          true
+          true,
+          group.shadowOwnerIds || []
         );
       } catch (error: any) {
         const message = String(error?.message || error);
@@ -99,7 +107,7 @@ export async function followShareReadings({
         continue;
       }
 
-      if (result?.status === "error" && /429|rate.?limit/i.test(String(result?.error || ""))) {
+      if (result?.status === "deferred_rate_limit" || (result?.status === "error" && /429|rate.?limit/i.test(String(result?.error || "")))) {
         console.log(JSON.stringify({
           diagStage: "NRT_FOLLOW_THROUGH",
           stopped: "rate_limited",
@@ -108,7 +116,12 @@ export async function followShareReadings({
         return { attempts, inserted: 0, stopped: "rate_limited" };
       }
 
-      if (Number(result?.records_inserted) > 0) {
+      const shadowInserted = (result?.shared_username_owners || []).reduce(
+        (sum: number, entry: any) => sum + (Number(entry?.inserted) || 0),
+        0
+      );
+      const totalInserted = Number(result?.records_inserted || 0) + shadowInserted;
+      if (totalInserted > 0) {
         // Measured from the reading's own timestamp, never from a guess.
         const newest = result?.latest_glucose_timestamp
           ? new Date(result.latest_glucose_timestamp).getTime()
@@ -122,13 +135,13 @@ export async function followShareReadings({
         // often than every five minutes, so returning here would leave the rest
         // of the window unwatched and push the next alert out to the next
         // scheduled pass — the measured 4-5 minute tail this exists to remove.
-        inserted += Number(result.records_inserted);
+        inserted += totalInserted;
         lastDelaySeconds = delaySeconds ?? lastDelaySeconds;
         console.log(JSON.stringify({
           diagStage: "NRT_FOLLOW_THROUGH",
           event: "new_reading",
           attempts,
-          inserted: Number(result.records_inserted),
+          inserted: totalInserted,
           discovery_delay_s: delaySeconds ?? null,
           notification_dispatch: result?.notification_dispatch ?? null,
           projection_dispatch: result?.projection_dispatch ?? null,

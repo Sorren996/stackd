@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, HeartPulse, Unlink, Sparkles, Lock, Eye, EyeOff, AlertCircle } from "lucide-react";
+import { Loader2, HeartPulse, Unlink, Sparkles, Lock, Eye, EyeOff, AlertCircle, Pause, Play } from "lucide-react";
 import { toast } from "sonner";
 import { disconnectDexcom } from "@/lib/dexcomDisconnect";
 import DexcomSyncStatus from "@/components/DexcomSyncStatus";
@@ -14,6 +14,8 @@ export default function DexcomConnect() {
   const [showPassword, setShowPassword] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
+  const [pausing, setPausing] = useState(false);
+  const [resuming, setResuming] = useState(false);
 
   const { data: connection, isLoading } = useQuery({
     queryKey: ["dexcom-connection"],
@@ -25,6 +27,7 @@ export default function DexcomConnect() {
 
   const current = connection?.[0];
   const isConnected = current?.status === "connected";
+  const isPaused = current?.status === "paused";
   const hasError = current?.status === "error";
 
   const { data: latestDexcom = [] } = useQuery({
@@ -56,6 +59,48 @@ export default function DexcomConnect() {
       toast.error(msg);
     } finally {
       setConnecting(false);
+    }
+  };
+
+  // Pausing keeps the connection and its credentials exactly as they are, so
+  // resuming never asks for a password again.
+  const handlePause = async () => {
+    if (!current?.id) return;
+    setPausing(true);
+    try {
+      const res = await base44.functions.invoke("setDexcomConnectionState", {
+        connection_id: current.id,
+        action: "pause",
+      });
+      if (res?.data?.error) throw new Error(res.data.error);
+      queryClient.invalidateQueries({ queryKey: ["dexcom-connection"] });
+      toast.success("Sync paused. Everything is saved, so you can pick up right where you left off.");
+    } catch (err) {
+      const msg = err?.response?.data?.error || err?.data?.error || err?.message || "Couldn't pause syncing just now.";
+      toast.error(msg);
+    } finally {
+      setPausing(false);
+    }
+  };
+
+  const handleResume = async () => {
+    if (!current?.id) return;
+    setResuming(true);
+    try {
+      const res = await base44.functions.invoke("setDexcomConnectionState", {
+        connection_id: current.id,
+        action: "resume",
+      });
+      if (res?.data?.error) throw new Error(res.data.error);
+      queryClient.invalidateQueries({ queryKey: ["dexcom-connection"] });
+      queryClient.invalidateQueries({ queryKey: ["latest-dexcom-glucose"] });
+      queryClient.invalidateQueries({ queryKey: ["latest-glucose"] });
+      toast.success("Back in sync. Your readings are flowing again.");
+    } catch (err) {
+      const msg = err?.response?.data?.error || err?.data?.error || err?.message || "Couldn't resume syncing just now.";
+      toast.error(msg);
+    } finally {
+      setResuming(false);
     }
   };
 
@@ -110,6 +155,16 @@ export default function DexcomConnect() {
               )}
               <button
                 type="button"
+                onClick={handlePause}
+                disabled={pausing || disconnecting}
+                className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl border transition-all text-sm font-medium disabled:opacity-40"
+                style={{ borderColor: "#eadccf", background: "#fdf9f2", color: "#3f3830" }}
+              >
+                {pausing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Pause className="h-4 w-4" />}
+                {pausing ? "Pausing..." : "Pause syncing"}
+              </button>
+              <button
+                type="button"
                 onClick={handleDisconnect}
                 disabled={disconnecting}
                 className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl border transition-all text-sm font-medium disabled:opacity-40"
@@ -117,6 +172,31 @@ export default function DexcomConnect() {
               >
                 {disconnecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Unlink className="h-4 w-4" />}
                 {disconnecting ? "Disconnecting..." : "Disconnect"}
+              </button>
+            </div>
+          ) : isPaused ? (
+            <div className="space-y-3">
+              <div className="flex items-start gap-2 rounded-2xl border px-4 py-3" style={{ borderColor: "rgba(175,117,27,0.20)", background: "rgba(175,117,27,0.08)" }}>
+                <Pause className="h-4 w-4 shrink-0 mt-0.5" style={{ color: "#8a5a12" }} />
+                <div className="min-w-0">
+                  <p className="text-xs font-medium" style={{ color: "#8a5a12" }}>
+                    Paused
+                  </p>
+                  <p className="text-[11px] mt-0.5 leading-relaxed" style={{ color: "#8a5a12", opacity: 0.7 }}>
+                    Syncing is switched off for now. Your connection and credentials are still saved, so your
+                    readings can pick up right where they left off.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleResume}
+                disabled={resuming}
+                className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl font-medium text-sm hover:opacity-90 transition-all disabled:opacity-40"
+                style={{ background: "#3f3830", color: "#f7f1e8" }}
+              >
+                {resuming ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
+                {resuming ? "Resuming..." : "Resume syncing"}
               </button>
             </div>
           ) : (

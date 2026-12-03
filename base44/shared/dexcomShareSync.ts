@@ -17,6 +17,15 @@ import {
   DEXCOM_SHARE_DEFAULT_UUID,
 } from "./dexcomShareConfig.ts";
 
+/**
+ * A shared read limit ("Rate limit exceeded: entity_list allows 140 requests per
+ * 60s") is a request to slow down, not a broken connection. It is deferred to
+ * the next cycle instead of being reported as a failed sync.
+ */
+export function isRateLimitMessage(message: unknown): boolean {
+  return /rate.?limit|too many requests|entity_list/i.test(String(message ?? ""));
+}
+
 const POLL_MINUTES = 30;
 const POLL_MAX_COUNT = 6;
 const PROXIMITY_MS = 5 * 60 * 1000;
@@ -153,7 +162,10 @@ export async function syncShareForConnection(
   username: string,
   password: string,
   now: Date,
-  trigger: string = "scheduled"
+  trigger: string = "scheduled",
+  // Accounts that share this Dexcom login. Share is asked once for the primary
+  // connection; the same readings are then written for each of these accounts.
+  shadowOwnerIds: string[] = []
 ): Promise<any> {
   const owner = conn.created_by_id;
   const fnStart = Date.now();
@@ -480,6 +492,13 @@ export async function syncShareForConnection(
           error: dbError,
           durationMs: Date.now() - dbStart,
         }));
+        if (isRateLimitMessage(dbError)) {
+          // Nothing was written and nothing is broken: the next cycle retries.
+          diag.status = "deferred_rate_limit";
+          diag.rate_limited = true;
+          diag.error = null;
+          return diag;
+        }
         diag.status = "error";
         diag.error = `DATABASE_WRITE_ERROR: ${dbError}`;
         return diag;
@@ -539,6 +558,50 @@ export async function syncShareForConnection(
       diag.projection_dispatch = proj.generated ? "generated" : (proj.skipped ? proj.reason : "failed");
     }
 
+    // ── Accounts sharing this Dexcom login ────────────────────────────────
+    // Share was asked once for the primary connection. Every other connection
+    // pointing at the same login gets the same readings written for its own
+    // account, with its own identity guard, its own notifications and its own
+    // projection. Nothing is merged and no account's row stands in for another's.
+    if (dbWriteOk && toCreate.length && shadowOwnerIds.length) {
+      const shadows: any[] = [];
+      for (const shadowOwner of shadowOwnerIds) {
+        if (!shadowOwner || shadowOwner === owner) continue;
+        try {
+          const rows = toCreate.map((row) => ({ ...row, user_id: shadowOwner }));
+          const write = await upsertReadings({ sr, ownerId: shadowOwner, rows });
+          const entry: any = {
+            owner: shadowOwner,
+            inserted: write.inserted,
+            corrected: write.updated,
+            skipped: write.skipped,
+          };
+          if (write.inserted > 0) {
+            const notify = await notifyAfterPersist({ sr, ownerId: shadowOwner, readingIds: write.insertedIds });
+            entry.notification_dispatch = notify.dispatched ? "evaluated" : notify.reason;
+            const anchorTimestamp = latestTime
+              ? new Date(latestTime).toISOString()
+              : (write.insertedTimestamps?.[0] ?? null);
+            const proj = await projectAfterPersist({ sr, userId: shadowOwner, anchorTimestamp }).catch(() => ({
+              generated: false,
+              skipped: false,
+              reason: "projection_error",
+            }));
+            entry.projection_dispatch = proj.generated ? "generated" : (proj.skipped ? proj.reason : "failed");
+          }
+          shadows.push(entry);
+        } catch (shadowErr: any) {
+          // One account's failure never affects the others or the primary.
+          shadows.push({
+            owner: shadowOwner,
+            inserted: 0,
+            error: String(shadowErr?.message || shadowErr).slice(0, 160),
+          });
+        }
+      }
+      diag.shared_username_owners = shadows;
+    }
+
     if (latestTime) {
       diag.latest_glucose_timestamp = new Date(latestTime).toISOString();
       diag.latest_glucose_value = latestValue;
@@ -569,6 +632,21 @@ export async function syncShareForConnection(
 
     return diag;
   } catch (error: any) {
+    // A shared read limit is a "slow down", not a failed sync: defer it to the
+    // next cycle without marking anything as broken.
+    if (!error.shareCode && isRateLimitMessage(error?.message)) {
+      diag.status = "deferred_rate_limit";
+      diag.auth_status = "transient_rate_limit";
+      diag.rate_limited = true;
+      diag.error = null;
+      console.log(JSON.stringify({
+        diagStage: "FUNCTION_RESPONSE",
+        status: diag.status,
+        deferred: true,
+        totalDurationMs: Date.now() - fnStart,
+      }));
+      return diag;
+    }
     diag.status = "error";
     // Only Share API errors (those carrying a shareCode from Dexcom) are
     // credential/auth failures. Plain errors — database timeouts, network
@@ -625,7 +703,10 @@ export async function requestDexcomRefreshIfNeeded(
   password: string,
   now: Date,
   trigger: string = "scheduled",
-  force: boolean = false
+  force: boolean = false,
+  // Other accounts pointing at this same Dexcom login; they receive the same
+  // readings from this one fetch, each written for its own account.
+  shadowOwnerIds: string[] = []
 ): Promise<any> {
   const owner = conn.created_by_id;
   const gateStart = Date.now();
@@ -803,7 +884,7 @@ export async function requestDexcomRefreshIfNeeded(
 
   let diag: any;
   try {
-    diag = await syncShareForConnection(sr, conn, username, password, now, trigger);
+    diag = await syncShareForConnection(sr, conn, username, password, now, trigger, shadowOwnerIds);
   } finally {
     // Released as soon as the fetch is over: the lease exists to stop a second
     // concurrent fetch, not to hold the connection for the rest of the pass.
