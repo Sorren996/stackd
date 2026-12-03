@@ -139,6 +139,36 @@ export function nearestEntry(entries, time) {
 }
 
 /**
+ * The reading the marker represents at a given centre time.
+ *
+ * A marker only ever sits on a real reading, so a centre time that falls inside
+ * a gap snaps to one instead of resting in the blank space where no line is
+ * drawn:
+ *
+ *   1. the latest reading at or before the centre, when it is on screen;
+ *   2. else the next reading after the gap, when that one is on screen;
+ *   3. else the nearest reading in the loaded range — never nothing, as long as
+ *      anything is loaded at all.
+ *
+ * `isVisible` comes from the caller, which knows the viewport. It only chooses
+ * between readings that already exist; it never moves the scroll position and
+ * never changes which readings are loaded.
+ */
+export function snapToReading(readings, time, { isVisible = () => true } = {}) {
+  if (!Array.isArray(readings) || !readings.length || !Number.isFinite(time)) return null;
+  let before = null;
+  let after = null;
+  for (const reading of readings) {
+    if (!reading || !Number.isFinite(reading.time)) continue;
+    if (reading.time <= time) before = reading;
+    else { after = reading; break; }
+  }
+  if (before && isVisible(before)) return before;
+  if (after && isVisible(after)) return after;
+  return nearestEntry(readings, time);
+}
+
+/**
  * The value the marker sits on at `time`, interpolated between the two drawn
  * points it falls between so the dot is always on the line.
  *

@@ -1,8 +1,10 @@
-// Passive glucose trace. Native scrolling puts centre time on the smooth path;
-// the header names received readings and the strip names real forecast points.
-// Neither the measured line nor the forecast captures gestures.
+// Passive glucose trace. Native scrolling moves the viewport; the centre time
+// picks the reading the marker represents, and the marker is then drawn at that
+// reading's own x and value, so it can never float over a gap. The header names
+// that reading and the strip names real forecast points. Neither the measured
+// line nor the forecast captures gestures.
 import { useCallback, useLayoutEffect, useRef } from "react";
-import { nearestEntry, FORECAST_KIND } from "@/lib/graphScrub";
+import { nearestEntry, snapToReading, FORECAST_KIND } from "@/lib/graphScrub";
 import { monotoneXPath, monotoneXValue } from "@/lib/monotonePath";
 
 const READING_STROKE = "#8c4a28";
@@ -85,37 +87,48 @@ export default function ProjectionOverlay({
   const lowerPath = monotoneXPath([...bandPoints].reverse().map((p) => ({ x: xOf(p.time), y: bandY(p === anchor ? plotOf(p) : p.lower) })));
   const bandPath = bandPoints.length > 1 ? `${upperPath} ${lowerPath.replace(/^M/, "L")} Z` : "";
 
-  // Native scrolling alone drives the centre marker. The header receives a
-  // real reading; future selections report only real model points to the strip.
+  // Native scrolling alone drives the selection; nothing here writes a scroll
+  // position. In history the marker only ever represents a real reading, so it
+  // sits at that reading's own x and value — never on the smoothed path, never
+  // between two points, never inside a gap. In the future it rides the drawn
+  // forecast line, and the strip names the model point nearest the centre.
   useLayoutEffect(() => {
     const el = scrollContainerRef?.current;
     const readings = entries.filter((entry) => entry.kind !== FORECAST_KIND);
     const forecasts = entries.filter((entry) => entry.kind === FORECAST_KIND);
-    const runs = [];
-    readings.forEach((entry) => { (runs[entry.run ?? 0] ||= []).push(entry); });
     const futureRun = anchor ? [anchor, ...forecasts] : [];
     const selectionIndices = new Map(entries.map((entry, index) => [entry, index]));
-    const runGeometry = runs.map(run => run.map(p => ({ x: xOf(p.time), y: yOf(plotOf(p)) })));
     const futureGeometry = futureRun.map(p => ({ x: xOf(p.time), y: yOf(plotOf(p)) }));
     let frame = null;
     const update = (scrolling = false) => {
       const centreX = el ? el.scrollLeft + el.clientWidth / 2 : xOf(anchor?.time);
       const centreTime = anchor && Math.abs(centreX - xOf(anchor.time)) <= 0.5
         ? anchor.time : domainStart + centreX / chartWidth * totalMs;
-      const future = anchor && centreTime > anchor.time && forecasts.length > 0;
-      const selected = nearestEntry(future ? forecasts : readings, centreTime);
-      const run = future ? futureRun : runs[selected?.run ?? 0] || [];
-      // No interpolation across genuine reading gaps.
-      const onRun = run.length && centreTime >= run[0].time && centreTime <= run[run.length - 1].time;
-      const y = selected?.qualifier || selected?.value < 40 || selected?.value > 400 ? yOf(plotOf(selected)) : onRun ? monotoneXValue(future ? futureGeometry : runGeometry[selected?.run ?? 0], centreX)
+      const future = Boolean(anchor) && centreTime > anchor.time && forecasts.length > 0;
+      // A reading counts as on screen only when its own x is inside the view.
+      const visibleFrom = el ? el.scrollLeft - 0.5 : -Infinity;
+      const visibleTo = el ? el.scrollLeft + el.clientWidth + 0.5 : Infinity;
+      const isVisible = (entry) => {
+        const x = xOf(entry.time);
+        return x >= visibleFrom && x <= visibleTo;
+      };
+      const selected = future
+        ? nearestEntry(forecasts, centreTime)
+        : snapToReading(readings, centreTime, { isVisible });
+      // The dot's own position: a real reading's x and value, or the centre on
+      // the forecast line while the future is on screen.
+      const markerX = future ? centreX : selected ? xOf(selected.time) : null;
+      const markerY = future
+        ? monotoneXValue(futureGeometry, centreX) ?? (selected ? yOf(plotOf(selected)) : null)
         : selected ? yOf(plotOf(selected)) : null;
+      const placed = markerX != null && markerY != null;
       // A reading the sensor reported as LOW or HIGH rests on the boundary
       // line, so the marker itself says which side of the scale it is on.
       const scaleState = selected?.qualifier === "low" || Number(selected?.value) < 40 ? "low"
         : selected?.qualifier === "high" || Number(selected?.value) > 400 ? "high" : null;
       if (markerRef.current) {
-        markerRef.current.style.display = selected ? "" : "none";
-        if (selected) markerRef.current.setAttribute("transform", `translate(${centreX} ${y})`);
+        markerRef.current.style.display = placed ? "" : "none";
+        if (placed) markerRef.current.setAttribute("transform", `translate(${markerX} ${markerY})`);
       }
       if (scaleMarkRef.current) {
         scaleMarkRef.current.style.display = scaleState ? "" : "none";

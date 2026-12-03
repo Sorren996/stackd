@@ -12,6 +12,7 @@ import assert from "node:assert/strict";
 import {
   buildScrubEntries,
   nearestEntry,
+  snapToReading,
   positionForTime,
   positionTimeOf,
   projectionEndTime,
@@ -83,6 +84,48 @@ test("the readout always names a drawn point, nearest to the marker", () => {
   const near = nearestEntry(entries, time);
   assert.ok(entries.includes(near));
   assert.ok([t0 + 30 * MIN, t0 + 60 * MIN].includes(near.time));
+});
+
+test("a centre time inside a gap snaps back to the last real reading", () => {
+  const gap = [
+    { time: t0, value: 100 },
+    { time: t0 + 5 * MIN, value: 104 },
+    { time: t0 + 65 * MIN, value: 120 },
+  ];
+  const snapped = snapToReading(gap, t0 + 35 * MIN, { isVisible: () => true });
+  assert.equal(snapped.time, t0 + 5 * MIN);
+  assert.ok(gap.includes(snapped)); // a real reading, never an invented point
+});
+
+test("when the gap runs off the left edge, the next reading after it is used", () => {
+  const gap = [
+    { time: t0, value: 100 },
+    { time: t0 + 60 * MIN, value: 130 },
+  ];
+  const isVisible = (reading) => reading.time === t0 + 60 * MIN;
+  assert.equal(snapToReading(gap, t0 + 40 * MIN, { isVisible }).time, t0 + 60 * MIN);
+});
+
+test("a view with no readings in it snaps to the nearest loaded reading", () => {
+  const gap = [
+    { time: t0, value: 100 },
+    { time: t0 + 60 * MIN, value: 130 },
+  ];
+  const isVisible = () => false;
+  assert.equal(snapToReading(gap, t0 + 5 * MIN, { isVisible }).time, t0);
+  assert.equal(snapToReading(gap, t0 + 55 * MIN, { isVisible }).time, t0 + 60 * MIN);
+});
+
+test("the marker is never placed between two readings", () => {
+  const gap = [
+    { time: t0, value: 100 },
+    { time: t0 + 60 * MIN, value: 130 },
+  ];
+  for (let m = 0; m <= 60; m += 1) {
+    const snapped = snapToReading(gap, t0 + m * MIN, { isVisible: () => true });
+    assert.ok(gap.includes(snapped));
+  }
+  assert.equal(snapToReading([], t0, { isVisible: () => true }), null);
 });
 
 test("the marker's value is interpolated along the same line", () => {
