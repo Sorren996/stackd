@@ -57,13 +57,20 @@ export async function upsertReadings({
 }
 
 async function persistReadings({sr,ownerId,rows}): Promise<UpsertResult> {
-  const uniqueBatch = new Map<number, any>();
+  // A reading's identity inside one account is the measured moment plus the
+  // source that reported it. A retry of the same sample from the same source can
+  // therefore only update the row it already wrote, and never adds a second one.
+  // The query below is scoped to this account, so another account's row for the
+  // same moment is never read, updated, merged or suppressed.
+  const keyOf = (row) => `${momentOf(row?.recorded_at)}|${row?.source ?? 'manual'}`;
+  const uniqueBatch = new Map<string, any>();
   for (const row of Array.isArray(rows) ? rows : []) {
     const moment = momentOf(row?.recorded_at);
     if (moment == null) continue;
-    const previous = uniqueBatch.get(moment);
+    const key = keyOf(row);
+    const previous = uniqueBatch.get(key);
     if (previous && previous.source !== 'system' && row.source === 'system') continue;
-    uniqueBatch.set(moment, {...row, user_id: ownerId, recorded_at: new Date(moment).toISOString()});
+    uniqueBatch.set(key, {...row, user_id: ownerId, recorded_at: new Date(moment).toISOString()});
   }
   const batch = [...uniqueBatch.values()];
   const result: UpsertResult = { inserted: 0, updated: 0, skipped: 0, insertedIds: [], insertedTimestamps: [] };
@@ -77,12 +84,21 @@ async function persistReadings({sr,ownerId,rows}): Promise<UpsertResult> {
     }}]
   }, '-recorded_at');
 
-  const storedByMoment = new Map<number, any>();
+  const storedByKey = new Map<string, any>();
+  const carriedByMoment = new Map<number, any>();
+  const measuredMoments = new Set<number>();
   for (const row of Array.isArray(existing) ? existing : []) {
     const moment = momentOf(row?.recorded_at);
     if (moment == null) continue;
-    const current = storedByMoment.get(moment);
-    if (!current || writtenAt(row) >= writtenAt(current)) storedByMoment.set(moment, row);
+    if (row.source === 'system') {
+      const current = carriedByMoment.get(moment);
+      if (!current || writtenAt(row) >= writtenAt(current)) carriedByMoment.set(moment, row);
+      continue;
+    }
+    measuredMoments.add(moment);
+    const key = `${moment}|${row.source ?? 'manual'}`;
+    const current = storedByKey.get(key);
+    if (!current || writtenAt(row) >= writtenAt(current)) storedByKey.set(key, row);
   }
 
   const toCreate: any[] = [];
@@ -90,16 +106,25 @@ async function persistReadings({sr,ownerId,rows}): Promise<UpsertResult> {
 
   for (const row of batch) {
     const moment = momentOf(row.recorded_at) as number;
-    const found = storedByMoment.get(moment);
+    // A carry-forward row never competes with a reading measured at that moment,
+    // and is replaced by one when it arrives.
+    if (row.source === 'system') {
+      if (measuredMoments.has(moment)) { result.skipped += 1; continue; }
+    } else {
+      const carried = carriedByMoment.get(moment);
+      if (carried) {
+        toUpdate.push({ id: carried.id, value: Number(row.value), trend: row.trend ?? null,
+          value_qualifier: row.value_qualifier ?? null, source: row.source } as any);
+        measuredMoments.add(moment);
+        carriedByMoment.delete(moment);
+        continue;
+      }
+    }
+    const key = keyOf(row);
+    const found = storedByKey.get(key);
     if (!found) {
       toCreate.push(row);
-      storedByMoment.set(moment, row);
-      continue;
-    }
-    if (found.source !== 'system' && row.source === 'system') { result.skipped += 1; continue; }
-    if (found.source === 'system' && row.source !== 'system') {
-      toUpdate.push({ id: found.id, value: Number(row.value), trend: row.trend ?? null,
-        value_qualifier: row.value_qualifier ?? null, source: row.source } as any);
+      storedByKey.set(key, row);
       continue;
     }
     const sameValue = Number(found.value) === Number(row.value);
@@ -134,7 +159,8 @@ async function persistReadings({sr,ownerId,rows}): Promise<UpsertResult> {
     result.updated = updates.filter((entry) => entry.status === 'fulfilled').length;
   }
 
-  await reconcileReadings({ sr, ownerId, sinceIso: new Date(moments[0] - 1000).toISOString(), untilIso: new Date(moments[moments.length-1] + 1000).toISOString() });
+  // Nothing is deleted here. One row per account, per measured moment, per
+  // source is guaranteed before the write, so no cleanup pass ever runs.
   if (result.inserted || result.updated) {
     try {
       await scoreReadingWindow(sr, ownerId, moments[0], moments[moments.length - 1]);
@@ -147,45 +173,6 @@ async function persistReadings({sr,ownerId,rows}): Promise<UpsertResult> {
   return result;
 }
 
-/**
- * Collapse any duplicates in a freshly written window, keeping the row written
- * most recently for each measured instant. Bounded to the window the caller just
- * touched, so it never walks the whole history.
- */
-export async function reconcileReadings({
-  sr,
-  ownerId,
-  sinceIso,
-  untilIso = new Date().toISOString(),
-}: {
-  sr: any;
-  ownerId: string;
-  sinceIso: string;
-  untilIso?: string;
-}): Promise<number> {
-  const rows = await readPages(sr.entities.GlucoseReading, {
-    $and: [ownerQuery(ownerId), {recorded_at: {$gte: sinceIso, $lte: untilIso}}]
-  }, '-recorded_at');
-  const groups = new Map<number, any[]>();
-  for (const row of Array.isArray(rows) ? rows : []) {
-    const moment = momentOf(row?.recorded_at);
-    if (moment == null) continue;
-    const list = groups.get(moment) || [];
-    list.push(row);
-    groups.set(moment, list);
-  }
-
-  const extras: string[] = [];
-  for (const list of groups.values()) {
-    if (list.length < 2) continue;
-    const keep = list.sort((a,b) => Number(a.source === 'system') - Number(b.source === 'system')
-      || writtenAt(b) - writtenAt(a) || String(b.id).localeCompare(String(a.id)))[0];
-    for (const row of list) if (row.id !== keep.id) extras.push(row.id);
-  }
-  if (!extras.length) return 0;
-
-  for (let index=0; index<extras.length; index+=500) {
-    await sr.entities.GlucoseReading.deleteMany({$and: [ownerQuery(ownerId), {id: {$in: extras.slice(index,index+500)}}]});
-  }
-  return extras.length;
-}
+// There is deliberately no delete-based reconciliation here. Readings are only
+// ever added or corrected within one account; no row is removed, so nothing can
+// be lost and one account's sample can never stand in for another's.

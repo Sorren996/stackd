@@ -5,7 +5,7 @@
 import { qualifySourceReading } from './glucoseQualifier.ts';
 import { notifyAfterPersist } from "./notificationIngest.ts";
 import { projectAfterPersist } from "./projectionGeneration.ts";
-import { upsertReadings, reconcileReadings } from "./readingPersistence.ts";
+import { upsertReadings } from "./readingPersistence.ts";
 import {
   DEXCOM_SHARE_BASE_URL_US,
   DEXCOM_SHARE_APPLICATION_ID_US,
@@ -510,26 +510,8 @@ export async function syncShareForConnection(
       durationMs: Date.now() - dbStart,
     }));
 
-    // One row per measured moment. Two writers that both saw "not stored yet"
-    // cannot both survive: the window just written is reconciled here, keeping
-    // the most recently written row for each timestamp.
-    if (dbWriteOk) {
-      try {
-        diag.records_deduplicated = await reconcileReadings({
-          sr,
-          ownerId: owner,
-          sinceIso: new Date(now.getTime() - (POLL_MINUTES + 10) * 60 * 1000).toISOString(),
-        });
-        diag.duplicates_removed = diag.records_deduplicated;
-      } catch (dedupeErr: any) {
-        diag.records_deduplicated = null;
-        console.log(JSON.stringify({
-          diagStage: "DATABASE",
-          warning: "reading_reconcile_failed",
-          error: String(dedupeErr?.message || dedupeErr).slice(0, 160),
-        }));
-      }
-    }
+    // No cleanup pass: the identity guard inside upsertReadings already leaves one
+    // row per account, per measured moment, per source, and nothing is deleted.
 
     // ── Notifications run server-side, right after persistence ──────────
     // These readings arrive through bulkCreate, which emits no per-record

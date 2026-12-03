@@ -3,7 +3,7 @@ import { secrets } from 'base44:runtime';
 import { DEXCOM_TOKEN_URL, DEXCOM_API_BASE } from "../../shared/dexcomConfig.ts";
 import { notifyAfterPersist } from "../../shared/notificationIngest.ts";
 import { projectAfterPersist } from "../../shared/projectionGeneration.ts";
-import { upsertReadings, reconcileReadings } from "../../shared/readingPersistence.ts";
+import { upsertReadings } from "../../shared/readingPersistence.ts";
 import { appOrigin } from "../../shared/sharingAccess.ts";
 
 // ── Dexcom V3 Sync ──────────────────────────────────────────
@@ -358,13 +358,6 @@ export default async function(req) {
           diag.records_inserted = write.inserted;
           diag.records_corrected = write.updated;
         }
-
-        // One row per measured moment, even when two writers raced.
-        diag.records_deduplicated = await reconcileReadings({
-          sr,
-          ownerId: owner,
-          sinceIso: startDate.toISOString(),
-        });
 
         // Promote reconciled Share readings to canonical "dexcom" source
         if (shareIdsToReconcile.size) {

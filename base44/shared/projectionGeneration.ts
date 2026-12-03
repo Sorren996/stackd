@@ -8,7 +8,6 @@ import { resolveModelComponents } from "./modelResolution.ts";
 import { calibrateUncertainty } from "./uncertaintyCalibration.ts";
 import { buildInputSnapshot } from "./projectionSnapshot.ts";
 import { residualBandForUser } from "./projectionBandService.ts";
-import { reconcileReadings } from './readingPersistence.ts';
 import { completeDoseJoin } from './projectionDoseGuard.ts';
 import { loadMealForecastState } from './mealForecastService.ts';
 import { learnRescueCarbModel, observeRescueEpisodes, MIN_EPISODES } from "./rescueCarbLearning.ts";
@@ -105,9 +104,6 @@ async function runGenerateProjectionForUser({
     return { ok: false, skipped: true, reason: "user_load_failed" };
   }
 
-  // Also covers manual-entry events and legacy owner-only reading rows.
-  await reconcileReadings({sr, ownerId: normalizedUserId,
-    sinceIso: new Date(now - 24 * 60 * 60000).toISOString(), untilIso: new Date(now).toISOString()});
   const callerAnchorIso = normalizeIsoTimestamp(anchorTimestamp);
   if (!forceRefresh && callerAnchorIso) {
     const cacheKey = `${normalizedUserId}|${callerAnchorIso}`;

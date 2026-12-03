@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { upsertReadings, reconcileReadings } from '../readingPersistence.ts';
+import { upsertReadings } from '../readingPersistence.ts';
 const time='2026-11-14T09:05:00.000Z';
 function sandbox(initial=[]) {
   let rows=initial.map(r=>({...r})), serial=initial.length;
@@ -19,18 +19,25 @@ test('repeated batches and in-batch corrections keep one user/moment identity',a
   await upsertReadings({sr:s.sr,ownerId:'owner',rows:[{value:105,recorded_at:time,source:'dexcom'}]});
   assert.equal(s.getRows().length,1);assert.equal(s.getRows()[0].value,105);
 });
-test('reconciliation removes every duplicate beyond the old fifty-row cap',async()=>{
-  const s=sandbox(Array.from({length:80},(_,i)=>({id:String(i),user_id:'owner',recorded_at:time,value:103,source:'dexcom'})));
-  const removed=await reconcileReadings({sr:s.sr,ownerId:'owner',sinceIso:time,untilIso:time});
-  assert.equal(removed,79);assert.equal(s.getRows().length,1);
+test('a genuine retry inside one account never writes the sample twice',async()=>{
+  const s=sandbox();
+  await upsertReadings({sr:s.sr,ownerId:'owner',rows:[{value:103,recorded_at:time,source:'dexcom'}]});
+  await upsertReadings({sr:s.sr,ownerId:'owner',rows:[{value:103,recorded_at:time,source:'dexcom'}]});
+  assert.equal(s.getRows().length,1);
+  // A different source reporting the same moment is its own reading, not a duplicate.
+  await upsertReadings({sr:s.sr,ownerId:'owner',rows:[{value:103,recorded_at:time,source:'dexcom_share'}]});
+  assert.equal(s.getRows().length,2);
+  assert.deepEqual(s.getRows().map(r=>r.source).sort(),['dexcom','dexcom_share']);
 });
 test('a carry-forward cannot overwrite an observed point',async()=>{
   const s=sandbox([{id:'real',created_by_id:'owner',recorded_at:time,value:103,source:'manual'}]);
   await upsertReadings({sr:s.sr,ownerId:'owner',rows:[{recorded_at:time,value:110,source:'system'}]});
   assert.equal(s.getRows().length,1);assert.equal(s.getRows()[0].value,103);assert.equal(s.getRows()[0].source,'manual');
 });
-test('the same sensor moment in three accounts is not a per-user duplicate',async()=>{
-  const s=sandbox(['owner','second','third'].map((user_id,i)=>({id:`r${i}`,user_id,created_by_id:'service',recorded_at:time,value:133,source:'dexcom_share'})));
-  assert.equal(await reconcileReadings({sr:s.sr,ownerId:'owner',sinceIso:time,untilIso:time}),0);
+test('one account never suppresses or removes a sample of another account',async()=>{
+  const s=sandbox(['second','third'].map((user_id,i)=>({id:`r${i}`,user_id,created_by_id:'service',recorded_at:time,value:133,source:'dexcom_share'})));
+  await upsertReadings({sr:s.sr,ownerId:'owner',rows:[{value:133,recorded_at:time,source:'dexcom_share'}]});
   assert.equal(s.getRows().length,3);
+  assert.deepEqual(s.getRows().filter(r=>r.user_id!=='owner').map(r=>r.id).sort(),['r0','r1']);
+  assert.equal(s.getRows().filter(r=>r.user_id==='owner').length,1);
 });
