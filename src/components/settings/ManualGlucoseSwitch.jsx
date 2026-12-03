@@ -72,6 +72,11 @@ export default function ManualGlucoseSwitch() {
             <p className="text-xs mt-0.5 leading-relaxed" style={{ color: "#746959" }}>
               Turn this on to log readings yourself.
             </p>
+            {/* The explanation that used to sit behind the info icon on the
+                Daily Flow reading lives here now, where the choice is made. */}
+            <p className="text-xs mt-1 leading-relaxed" style={{ color: "#746959" }}>
+              A reading you log appears on the Daily Flow. Tap the reading there to open it, correct the number, or remove it.
+            </p>
             {/* Stated quietly, before the toggle is touched, so the
                 disconnect is never a surprise after the fact. */}
             {dexcomConnected && (

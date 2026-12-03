@@ -1197,7 +1197,11 @@ export default function ActiveInsulinBanner({ doses = [], latestGlucose, liveRea
                   would sit a descender lower than they do today. It draws
                   nothing and takes no width. */}
               <span className={className} style={style}>
-                <GlucoseTicker ref={heroTickerRef} ariaHidden initialValue={heroNumberText} />
+                <GlucoseTicker
+                  ref={heroTickerRef}
+                  ariaHidden
+                  initialValue={heroNumberText}
+                  style={{ width: "3ch", minWidth: "3ch", justifyContent: "flex-end" }} />
                 <span aria-hidden="true" style={{ display: "inline-block", lineHeight: 1 }}>{"\u200b"}</span>
               </span>
             </>

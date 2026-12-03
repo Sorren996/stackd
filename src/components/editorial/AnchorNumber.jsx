@@ -17,8 +17,10 @@ export default function AnchorNumber({ value, valueNode = null, unit, caption, d
     <div className="py-3 px-1">
       <div className="flex items-baseline gap-1.5">
         {number}
-        {unit &&
-        <span className="text-sm font-normal" style={{ color: "#7a6b5d" }}>
+        {/* The unit slot is reserved even when a LOW or HIGH reading suppresses
+            the text, so the trend arrow beside it never moves. */}
+        {unit != null &&
+        <span className="text-sm font-normal" style={{ color: "#7a6b5d", width: "3.6em", display: "inline-block" }}>
             {unit}
           </span>
         }

@@ -1,12 +1,11 @@
 import { memo, useMemo, useRef, useEffect, useState, useCallback } from "react";
-import { readManualGlucoseEnabled } from "@/lib/manualGlucose";
 import createChartSelectionSource from "@/lib/chartSelectionSource";
 import { createPortal } from "react-dom";
 import { Area, XAxis, YAxis, Line, ComposedChart, ReferenceLine, ReferenceArea } from "recharts";
 import { generateActivityCurve, getDoseIOB, getInsulinProfile, isBasalInsulinType } from "@/lib/insulinPharmacology";
 import { PROFILE_COLORS } from "@/lib/carbAbsorption";
 import { format } from "date-fns";
-import { CornerUpRight, SlidersHorizontal, Check, Info } from "lucide-react";
+import { CornerUpRight, SlidersHorizontal, Check } from "lucide-react";
 import { HIGH_PROTEIN_FAT_MONITORING_HOURS, mergeMonitoringIntervals, hasDelayedRise } from "@/lib/mealMonitoring";
 import DelayedRiseCautionCard from "@/components/graph/DelayedRiseCautionCard";
 import { GLUCOSE_STATUS_COLORS, readHighReference, FIXED_LOW_REFERENCE } from "@/lib/glucoseStatus";
@@ -333,8 +332,7 @@ function ActivityGraph({ doses, activeInsulinBreakdown = [], glucoseReadings = [
   const selectionSource = useMemo(() => createChartSelectionSource(), []);
   const scrubEntryRef = useRef(null);
   const automaticScrollRef = useRef(false);
-  const [, refreshManualFlag] = useState(0);
-  const manualGlucoseEnabled = readManualGlucoseEnabled();
+
   // Bumped by "Now", which sends the marker back to the newest reading.
   const [scrubResetSignal, setScrubResetSignal] = useState(0);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -456,7 +454,6 @@ function ActivityGraph({ doses, activeInsulinBreakdown = [], glucoseReadings = [
 
   useEffect(() => {
     const updateSettings = () => {
-      refreshManualFlag((revision) => revision + 1);
       setTargetRange(readTargetRange());
       setGraphHeight(readGraphHeight());
       setHighReference(readHighReference());
@@ -1306,6 +1303,7 @@ function ActivityGraph({ doses, activeInsulinBreakdown = [], glucoseReadings = [
   // mounted whenever there is a glucose trace to draw. It is the only place a
   // glucose marker is ever painted.
   const showTraceLayer = filters.glucose && (glucoseLinePoints.length > 0 || Boolean(projection));
+  const showHeroReading = filters.glucose && glucoseLinePoints.length > 0;
   // The strip subscribes directly to the chart's scroll-frame channel.
 
   return (
@@ -1367,23 +1365,29 @@ function ActivityGraph({ doses, activeInsulinBreakdown = [], glucoseReadings = [
         aria-label={canOpenGlucosePopover ? "Open this reading" : undefined}
         style={canOpenGlucosePopover ? { cursor: "pointer" } : undefined}
       >
-        <div className="resume-chart-reading flex min-w-0 items-end gap-2">
-          {filters.glucose && glucoseLinePoints.length > 0 &&
+        {/* A fixed grid, never flowing text: the value slot is sized once for
+            three tabular digits (wide enough for LOW and HIGH), the unit slot
+            is always reserved even when a word suppresses its text, then the
+            hairline, then the timestamp at a fixed offset. Nothing in this row
+            can move when the value changes, or when a trend arrow appears. */}
+        <div
+          className="resume-chart-reading grid min-w-0 items-end"
+          style={showHeroReading
+            ? { gridTemplateColumns: "max-content 44px 1px auto", columnGap: 8 }
+            : { gridTemplateColumns: "max-content" }}
+        >
+          {showHeroReading &&
             <>
-              {manualGlucoseEnabled && (onSelectLog || onDeleteLog) &&
-              <span className="flex h-4 w-4 shrink-0 items-center justify-center self-center rounded-full border" style={{ borderColor: "#e6dccd", background: "#fdf8f1", color: "#7a6b5d" }}>
-                  <Info className="h-2.5 w-2.5" />
-                </span>
-              }
-              <span className="flex items-baseline gap-1" style={{ color: "#3a2f28" }}>
-                <GlucoseTicker
-                  ref={tickerRef}
-                  className="font-display text-[27px] font-light leading-none tabular-nums"
-                  initialValue={formatGlucoseDisplay(latestGlucosePoint?.value, latestGlucosePoint?.qualifier)} />
-                <span ref={headerUnitRef} className="text-[11px] font-medium leading-none" style={{ color: "#a39484" }}>{glucoseReadingUnit(latestGlucosePoint?.value, latestGlucosePoint?.qualifier)}</span>
+              <GlucoseTicker
+                ref={tickerRef}
+                className="font-display text-[27px] font-light leading-none tabular-nums"
+                style={{ width: "3ch", minWidth: "3ch", justifyContent: "flex-end", color: "#3a2f28" }}
+                initialValue={formatGlucoseDisplay(latestGlucosePoint?.value, latestGlucosePoint?.qualifier)} />
+              <span className="pb-1 text-[11px] font-medium leading-none" style={{ color: "#a39484" }}>
+                <span ref={headerUnitRef}>{glucoseReadingUnit(latestGlucosePoint?.value, latestGlucosePoint?.qualifier)}</span>
               </span>
               {/* Thin hairline divider between the reading and its timestamp. */}
-              <span aria-hidden="true" className="h-[18px] w-px shrink-0 self-center" style={{ background: "#e6dccd" }} />
+              <span aria-hidden="true" className="h-[18px] w-px self-center" style={{ background: "#e6dccd" }} />
             </>
             }
           {/* Time over weekday/date, directly after the divider inside the same
