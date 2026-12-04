@@ -365,12 +365,6 @@ function computeMealAlignmentInsight(doses, carbEntries, glucoseReadings, latest
   // Round the carb ratio to one decimal for BOTH display and calculation so
   // the user can always verify the math by hand: displayed ratio → displayed units.
   const gramsPerUnitDisplayed = Math.round(gramsPerUnit * 10) / 10;
-  const expectedMealUnits = mealGroup.carbs / gramsPerUnitDisplayed;
-  const correctionUnitsNeeded =
-  correctionGlucoseAvailable && correctionGlucoseValue > insulinSettings.targetHigh ?
-  Math.max(0, (correctionGlucoseValue - insulinSettings.correctionTargetGlucose) / insulinSettings.insulinSensitivityMgDlPerUnit) :
-  0;
-  const grossDoseEstimate = Math.max(0, expectedMealUnits + correctionUnitsNeeded);
   const bolusIOB = getTotalBolusIOB(mealCoverageDoses, now);
   const loggedMealUnits = sumDoseUnits(pairedDoses, (dose) => dose.meal_units ?? dose.units);
   const loggedCorrectionUnits = sumDoseUnits(pairedDoses, (dose) => dose.correction_units ?? 0);
@@ -382,6 +376,10 @@ function computeMealAlignmentInsight(doses, carbEntries, glucoseReadings, latest
   // card, tooltip, detail row or label can render one. This lives at the data
   // level on purpose: a hidden string alone would leave the figure readable.
   const hasLoggedDose = loggedTotalUnits > 0;
+  const expectedMealUnits = hasLoggedDose ? mealGroup.carbs / gramsPerUnitDisplayed : null;
+  const correctionUnitsNeeded = !hasLoggedDose ? null : correctionGlucoseAvailable && correctionGlucoseValue > insulinSettings.targetHigh ?
+    Math.max(0, (correctionGlucoseValue - insulinSettings.correctionTargetGlucose) / insulinSettings.insulinSensitivityMgDlPerUnit) : 0;
+  const grossDoseEstimate = hasLoggedDose ? Math.max(0, expectedMealUnits + correctionUnitsNeeded) : null;
   // Active insulin now (biexponential IOB, summed per bolus). This is the live
   // number the review reports. It is never interpreted as a shortfall as it
   // decays. The expected total is a point-in-time snapshot reference.
@@ -590,6 +588,7 @@ function computeMealAlignmentInsight(doses, carbEntries, glucoseReadings, latest
       correctionTargetGlucose: insulinSettings.correctionTargetGlucose,
       insulinSensitivityMgDlPerUnit: insulinSettings.insulinSensitivityMgDlPerUnit,
       mealInsulinUnitsPer5g: insulinSettings.mealInsulinUnitsPer5g,
+      targetLow: insulinSettings.targetLow,
       targetHigh: insulinSettings.targetHigh,
       correctionGlucoseValue: Number.isFinite(correctionGlucoseValue) ? correctionGlucoseValue : null,
       glucoseMinutesFromMeal,
