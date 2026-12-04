@@ -1,23 +1,16 @@
 import {useState} from 'react';
 import ReviewDisclosure from '@/components/mealreview/ReviewDisclosure';
-import {clock,number} from '@/components/mealreview/reviewDisplay';
-import {formatRemaining} from '@/lib/remainingInsulin';
+import ReviewBasal from '@/components/mealreview/ReviewBasal';
+import ReviewDoseBar from '@/components/mealreview/ReviewDoseBar';
+import IobDecayChart from '@/components/insulin/IobDecayChart';
+import {clock} from '@/components/mealreview/reviewDisplay';
+import {formatRemainingValue} from '@/lib/remainingInsulin';
 import {isBasalInsulinType} from '@/lib/insulinPharmacology';
-const endOf=d=>d.timingInfo?.totalDurationMin>0?d.time+d.timingInfo.totalDurationMin*60000:NaN;
-function coverage(d,entries) {
-  const meal=entries.find(e=>e.insight.details.mealGroup?.doses?.some(v=>v.id===d.id));
-  const food=meal?.name || (d.mealUnits>0 || d.classification==='meal'?'Meal coverage':null);
-  const correction=d.correctionUnits>0 || d.classification==='correction';
-  if(food && correction)return `${food} and correction`;
-  return food || (correction?'Correction':isBasalInsulinType(d.type)?'Background coverage':'Coverage not recorded');
-}
-export default function ReviewInsulin({totalUnits,breakdown=[],entries}) {
-  const [open,setOpen]=useState([]),active=breakdown.filter(d=>d.iob>0).sort((a,b)=>a.time-b.time);
-  const ends=active.map(endOf).sort((a,b)=>b-a),overlapEnd=ends.every(Number.isFinite)?ends[1]:null;
-  return <section className="py-2"><div className="mb-4"><div className="mr-number" style={{fontSize:40}}>{Number.isFinite(totalUnits)?formatRemaining(totalUnits):'—'}</div><p className="text-xs" style={{color:'var(--mr-muted)'}}>Active insulin, estimated from your logs</p></div>
-    {!active.length && <p className="mr-empty">No active doses in your logs.</p>}
-    {active.map(d=>{const context=coverage(d,entries),end=endOf(d);return <ReviewDisclosure key={d.id} open={open.includes(d.id)} onToggle={()=>setOpen(prev=>prev.includes(d.id)?prev.filter(id=>id!==d.id):[...prev,d.id])} heading={<><span className="mr-title"><b>{d.type} · {number(d.units)}u</b><small>{clock(d.time)} · {context}</small></span><span className="mr-peak"><span className="mr-number">{formatRemaining(d.iob)}</span><small>Left</small></span></>}>
-      <div className="mr-detail pt-3"><p>{Number.isFinite(end)?`Estimated to clear at ${clock(end)}.`:'Clearance time is not available.'}</p><p>{context==='Coverage not recorded'?'No coverage details were logged.':`Coverage: ${context}.`}</p></div></ReviewDisclosure>;})}
-    <p className="mr-detail mt-3">{active.length<2?'No doses overlap right now.':overlapEnd?`These doses overlap until about ${clock(overlapEnd)}.`:'These doses overlap. The end time is not available.'}</p>
-  </section>;
+export default function ReviewInsulin({totalUnits,breakdown=[],visible,estimateAt,basal}) {
+ const [graph,setGraph]=useState(false),active=breakdown.filter(d=>d.iob>0&&!isBasalInsulinType(d.type)).sort((a,b)=>a.time-b.time);
+ return <><section className="mr-meal"><header className="text-xs"><strong className="uppercase tracking-[.15em]">Insulin on board</strong> <span className="text-ink-muted">Estimated</span></header>
+ <p className="my-2"><span className="font-display text-4xl">{active.length?formatRemainingValue(totalUnits):'Nothing on board'}</span>{active.length>0 && <span className="ml-2 text-ink-muted">u on board</span>}</p><div className="flex justify-between text-xs text-ink-muted"><span>{active.length} active {active.length===1?'dose':'doses'}</span><span>as of {clock(estimateAt)}</span></div>
+ {active.length>0 && <><h3 className="mt-5 mb-2 text-[10px] font-bold uppercase tracking-[.15em]">Remaining by dose</h3><p className="flex flex-wrap gap-x-3 text-xs text-ink-muted">{['Estimated remaining','Logged amount'].map((label,i)=><span key={label}><i className="mr-1 inline-block size-2 rounded-full" style={{background:i?'var(--mr-line)':'var(--mr-copper)'}}/>{label}</span>)}</p>
+ {active.map(d=><ReviewDoseBar key={d.id} dose={d} visible={visible}/>)}<p className="my-3 text-xs text-ink-muted">Each bar is scaled to its own logged amount. The fill shows the share estimated to remain, not the strength of its activity.</p>
+ <ReviewDisclosure heading={<strong className="mr-auto text-sm">View activity</strong>} open={graph} onToggle={()=>setGraph(g=>!g)}><IobDecayChart bolusDoses={active} basalDoses={[]} now={estimateAt}/><p className="text-xs text-ink-muted">The curves share one scale, so a larger dose draws a taller curve.</p></ReviewDisclosure></>}</section><ReviewBasal basal={basal}/></>;
 }

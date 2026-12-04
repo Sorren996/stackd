@@ -38,7 +38,7 @@ function getTodayDateValue() {
  * in 1u steps plus fixed pills 5/10/15/20. Time defaults to now. Optional
  * collapsed note. No dose recommendations anywhere in the flow.
  */
-export default function LogInsulinForm({ open, onClose }) {
+export default function LogInsulinForm({ open, onClose, basalOnly = false }) {
   const [insulinType, setInsulinType] = useState("");
   const [covers, setCovers] = useState("meal");
   const [units, setUnits] = useState("");
@@ -73,9 +73,9 @@ export default function LogInsulinForm({ open, onClose }) {
   const typeOptions = useMemo(
     () =>
       Object.entries(INSULIN_PROFILES)
-        .filter(([name]) => insulinLibrary.includes(name))
+        .filter(([name]) => insulinLibrary.includes(name) && (!basalOnly || isBasalInsulinType(name)))
         .map(([name]) => ({ value: name, label: name })),
-    [insulinLibrary]
+    [insulinLibrary, basalOnly]
   );
 
   // Auto-select when the user has exactly one insulin in their library.

@@ -870,3 +870,4 @@ input, textarea, select, [contenteditable="true"], [contenteditable=""] {
   -webkit-user-drag: auto;
 }
 input, textarea { -webkit-user-modify: read-write; }
+@keyframes review-fill-in { from { transform: scaleX(0); } to { transform: scaleX(1); } }

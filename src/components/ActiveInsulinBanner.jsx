@@ -3,6 +3,7 @@ import {
   Info,
   X } from
 "lucide-react";
+import { useLocation } from 'react-router-dom';
 import TrendMark from "@/components/glucose/TrendMark";
 import { useQueryClient } from "@tanstack/react-query";
 import { mealReviewState, migrateLegacyResolvedMeals } from "@/lib/mealReviewState";
@@ -858,12 +859,15 @@ export default function ActiveInsulinBanner({ doses = [], latestGlucose, liveRea
     () => safeDoses.filter((dose) => isMealCoverageInsulin(dose, insulinSettings)),
     [safeDoses, insulinSettings]
   );
-  const activeUnits = useMemo(() => getTotalIOB(safeDoses, Date.now()), [safeDoses, nowMinute]);
+  const location = useLocation();
+  const focusMealId = new URLSearchParams(location.search).get('meal');
+  const estimateAt = useMemo(() => Date.now(), [safeDoses, nowMinute]);
+  const activeUnits = useMemo(() => getTotalIOB(safeDoses.filter(d=>!isBasalInsulinType(d.insulin_type)), estimateAt), [safeDoses, estimateAt]);
   const basalRegimenStatus = useMemo(() => getBasalRegimenStatus(safeDoses, Date.now()), [safeDoses, nowMinute]);
   const activeMealUnits = useMemo(() => getTotalMealIOB(mealCoverageDoses, Date.now()), [mealCoverageDoses, nowMinute]);
   const activeCorrectionUnits = useMemo(() => getTotalCorrectionIOB(mealCoverageDoses, Date.now()), [mealCoverageDoses, nowMinute]);
   const activeInsulinBreakdown = useMemo(() => {
-    const now = Date.now();
+    const now = estimateAt;
     return safeDoses.
     map((dose) => {
       const iob = getDoseIOB(dose, now);
@@ -893,7 +897,7 @@ export default function ActiveInsulinBanner({ doses = [], latestGlucose, liveRea
     }).
     filter(Boolean).
     sort((a, b) => b.iob - a.iob);
-  }, [safeDoses, nowMinute]);
+  }, [safeDoses, estimateAt]);
   const activeCarbs = useMemo(() => getActiveCarbsNow(safeCarbEntries), [safeCarbEntries, nowMinute]);
 
   const trajectory = useMemo(
@@ -976,7 +980,8 @@ export default function ActiveInsulinBanner({ doses = [], latestGlucose, liveRea
     const stackNow = nowMinute * MINUTE_MS;
     const groups = buildMealEventGroups(safeCarbEntries, safeDoses, insulinSettings, safeGlucoseReadings, insulinSettings.targetLow);
     const active = getActiveMealGroups(groups, insulinSettings, stackNow);
-    return active
+    const linked = focusMealId && groups.find(g=>g.carbEntries.some(e=>e.id===focusMealId));
+    return (linked && !active.includes(linked) ? [...active, linked] : active)
       .map((group) => {
         const rawInsight = computeMealAlignmentInsight(safeDoses, safeCarbEntries, safeGlucoseReadings, latestGlucose, insulinSettings, group);
         const mealId = rawInsight?.details?.meal?.id;
@@ -995,8 +1000,8 @@ export default function ActiveInsulinBanner({ doses = [], latestGlucose, liveRea
         // Either verdict takes that meal's card out of the stack.
         return { group, insight, name, mealTime: group.mealTime, carbs, units, _settled: Boolean(mealState) };
       })
-      .filter((meal) => !meal._settled);
-  }, [safeDoses, safeCarbEntries, safeGlucoseReadings, latestGlucose, insulinSettings, nowMinute, reviewStateByMealId]);
+      .filter((meal) => !meal._settled || meal.group===linked);
+  }, [safeDoses, safeCarbEntries, safeGlucoseReadings, latestGlucose, insulinSettings, nowMinute, reviewStateByMealId, focusMealId]);
 
   const netActiveCarbs = worstPoint?.net ?? 0;
   const netPeakTime = worstPoint?.time ?? null;
@@ -1264,7 +1269,7 @@ export default function ActiveInsulinBanner({ doses = [], latestGlucose, liveRea
       }
 
       {/* Right Now — at-a-glance combined IOB + Meal Review */}
-      <RightNowView
+      <RightNowView key={focusMealId ? location.key : 'right-now'} focusMealId={focusMealId} estimateAt={estimateAt}
         freshnessPending={false}
         resumeRevision={resumeRevision}
         currentStatusUnavailable={statusCopyStale || secondaryUnverified}
