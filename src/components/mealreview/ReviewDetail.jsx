@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
 import { useMealModelResolution } from '@/hooks/useMealModelResolution';
-import { formatRemaining } from '@/lib/remainingInsulin';
 import ReviewTiming from '@/components/mealreview/ReviewTiming';
 import {clock,number,timingPicture} from '@/components/mealreview/reviewDisplay';
 export default function ReviewDetail({entry,now}) {
@@ -13,5 +12,5 @@ export default function ReviewDetail({entry,now}) {
     <div><h4>Absorption</h4><div className="mr-number">{picture.absorbed==null?'—':`${number(picture.absorbed)} g`}</div>
     {Number.isFinite(picture.finish) ? <p>{picture.finish<=now?'Estimated finish':'Expected to finish'} at {clock(picture.finish)}.</p>:<p>Absorption details are not available yet.</p>}
     {picture.curves[0] && <p>{number(picture.curves[0].peak.v*60)} g/hour through the peak.</p>}</div></div>
-    <ReviewTiming picture={picture}/>{taken>0 && <p className="mr-still">Still in play · {formatRemaining(picture.active)}{Number.isFinite(picture.clear)?`, the last clearing at ${clock(picture.clear)}`:''}.</p>}</div>;
+    <ReviewTiming picture={picture}/></div>;
 }

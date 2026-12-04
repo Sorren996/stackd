@@ -884,6 +884,9 @@ export default function ActiveInsulinBanner({ doses = [], latestGlucose, liveRea
         iob,
         units: Number(dose.units) || 0,
         statusLabel: status.label,
+        classification: dose.classification,
+        mealUnits: dose.meal_units,
+        correctionUnits: dose.correction_units,
         timingInfo: getDoseTimingInfo(dose, now),
         time: doseTime
       };

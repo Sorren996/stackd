@@ -1,5 +1,5 @@
 import { generateCarbCurve, getCarbAbsorptionAt } from '@/lib/carbAbsorption';
-import { generateActivityCurve, getDoseTimingInfo } from '@/lib/insulinPharmacology';
+import { generateActivityCurve } from '@/lib/insulinPharmacology';
 import { entrySpeedFactorFromResolution } from '@/lib/mealModelResolution';
 
 export const clock = t => Number.isFinite(t) ? new Date(t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit',hour12:true}) : '';
@@ -26,8 +26,6 @@ export function timingPicture(d, resolution, now) {
     return peak.v>0 ? {points,peak,offset:Math.round((peak.t-meal)/minute)} : null;
   });
   const foodEnds=carbs.map(c=>c[0].time+c[0].windowMin*minute);
-  const ownIds=new Set(doses.map(v=>v.id).filter(Boolean));
-  const active=(d.bolusIOBBreakdown || []).filter(v=>ownIds.has(v.id));
-  const ends=active.map(v=>v.time+getDoseTimingInfo({administered_at:new Date(v.time).toISOString(),insulin_type:v.type,units:v.units},now).totalDurationMin*minute);
-  return {curves,start,end,absorbed:carbs.length ? samples.reduce((n,f)=>n+getCarbAbsorptionAt(f,now,opts).absorbedGrams,0):null,finish:Math.max(...foodEnds),active:active.reduce((n,v)=>n+v.iob,0),clear:Math.max(...ends)};
+
+  return {curves,start,end,absorbed:carbs.length ? samples.reduce((n,f)=>n+getCarbAbsorptionAt(f,now,opts).absorbedGrams,0):null,finish:Math.max(...foodEnds)};
 }
