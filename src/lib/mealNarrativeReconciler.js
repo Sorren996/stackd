@@ -112,13 +112,13 @@ export function reconcileMealNarrative(opts) {
       }
     } else if (rise >= 20) {
       glucoseVerdict = multiWave
-        ? "A gentle two-wave rise, nothing sharp."
-        : "Gentle rise, nothing sharp.";
+        ? "Two waves. Nothing sharp."
+        : "One easy rise.";
       glucoseVerdictKey = multiWave ? "gentle_multi" : "gentle";
     } else {
       glucoseVerdict = multiWave
-        ? "Steady in two waves through the window so far."
-        : "Steady through the window so far.";
+        ? "Two flat waves."
+        : "Holding flat.";
       glucoseVerdictKey = multiWave ? "steady_multi" : "steady";
     }
   }
@@ -144,13 +144,11 @@ export function reconcileMealNarrative(opts) {
   const absorbedRounded = Math.round(absorbedGrams);
   const totalRounded = Math.round(totalCarbs);
   if (absorptionPct >= 99 && absorbedRounded >= totalRounded) {
-    absorptionStatus = "Absorption complete.";
+    absorptionStatus = "Done.";
   } else if (absorptionPct >= 90) {
-    absorptionStatus = "Absorption nearly complete";
-  } else if (absorptionPct >= 50) {
-    absorptionStatus = `${absorbedRounded} g absorbed, ${Math.max(0, totalRounded - absorbedRounded)} g still in play`;
+    absorptionStatus = "Almost done.";
   } else {
-    absorptionStatus = "Absorption underway";
+    absorptionStatus = "Still working.";
   }
 
   // ── Estimation miss copy ──────────────────────────────────────────
@@ -165,13 +163,13 @@ export function reconcileMealNarrative(opts) {
   if (glucoseAnalysis?.validPeak && glucoseAnalysis?.timeToPeakMin != null && Number.isFinite(estimatedPeakMin)) {
     const timingDiff = glucoseAnalysis.timeToPeakMin - estimatedPeakMin;
     if (Math.abs(timingDiff) <= 40) {
-      reconciliation = "Your glucose peaked in line with the estimation.";
+      reconciliation = "Peaked on time.";
       reconciliationTiming = "in_line";
     } else if (timingDiff < 0) {
-      reconciliation = `Your glucose peaked about ${Math.round(Math.abs(timingDiff))} minutes earlier than our estimate.`;
+      reconciliation = "This meal moved faster than expected.";
       reconciliationTiming = "earlier";
     } else {
-      reconciliation = `Your glucose peaked about ${Math.round(timingDiff)} minutes later than our estimate. Fatty, protein-heavy meals often digest slower than our model assumes.`;
+      reconciliation = "This meal moved slower than expected.";
       reconciliationTiming = "later";
     }
   }

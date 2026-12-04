@@ -11,7 +11,7 @@ export default function PictureSection() {
       id="bigger-picture"
       tone="field"
       eyebrow="The bigger picture"
-      title="Look back without the guesswork."
+      title="Look back with a clearer picture."
       lede="Single days are useful. Weeks and months are where the patterns live, and they are hard to hold in your head."
     >
       <div className="grid gap-12 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-16">

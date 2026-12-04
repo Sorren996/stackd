@@ -28,14 +28,15 @@ function formatSpanWords(min) {
   return r ? `${h} hr ${r} min` : `${h} hr`;
 }
 
-// The warm version of the peak-timing comparison. The exact minutes stay in
-// the "See how we guessed" disclosure, unchanged.
-function comparisonFor(timing, fallback) {
-  if (timing === "earlier") return "We guessed a later peak. This meal moved faster than we thought.";
-  if (timing === "later") return "We guessed an earlier peak. This meal moved slower than we thought.";
-  if (timing === "in_line") return fallback;
-  return null;
-}
+const PEAK_LINES = { earlier: "Peaked early.", in_line: "Peaked on time.", later: "Peaked late." };
+const SHAPE_LINES = {
+  waiting: "Waiting for readings.",
+  second_rise: "A second rise.",
+  delayed_rise_expected: "A later rise is possible.",
+  delayed_wave_watch: "Watching for a second wave.",
+  rose_high: "One larger rise.",
+  rose_high_multi: "A larger rise in two waves.",
+};
 
 
 
@@ -64,7 +65,7 @@ function formatRemaining(min) {
   return r ? `${h}h ${r}m` : `${h}h`;
 }
 
-export default function MealReviewAtAGlance({ mealInsight, glucoseReadings }) {
+export default function MealReviewAtAGlance({ mealInsight, glucoseReadings, timeline }) {
   const [editEntries, setEditEntries] = useState(null);
   const [openEntryId, setOpenEntryId] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
@@ -137,7 +138,7 @@ export default function MealReviewAtAGlance({ mealInsight, glucoseReadings }) {
     return (
       <MealReviewCard className="my-4">
         <p className="px-6 py-5" style={{ fontSize: 13, color: MR.sec }}>
-          No meal to review yet. Log nourishment to open a window.
+          No meal to review yet.
         </p>
       </MealReviewCard>
     );
@@ -209,8 +210,6 @@ export default function MealReviewAtAGlance({ mealInsight, glucoseReadings }) {
   const estimatedPeakMin = absorptionModelResult.secondPeakMin || absorptionModelResult.peakMin;
   const absorptionPeakTime = mealTime + firstWavePeakMin * 60000;
   const isDualWaveMeal = (carbEntries[0]?.dual_wave || deriveSpeedClass(carbEntries[0]) === "high_fat");
-  const firstWavePassed = absorptionPeakTime <= now;
-  const peakMinAgo = firstWavePassed ? Math.round((now - absorptionPeakTime) / 60000) : null;
   // ---- Glucose reference values needed by the reconciler ----
   const glucoseAtStart = d.glucoseValue;
   const peakOutcome = d.peakOutcome;
@@ -230,15 +229,7 @@ export default function MealReviewAtAGlance({ mealInsight, glucoseReadings }) {
   // Every meal-card summary string derives from ONE verdict object, never
   // from the latest reading alone. The reconciler takes the full window
   // (start, peak, max rise, curve shape, doses, elapsed) and returns a
-  // verdict. This eliminates contradictions like "Steady through the
-  // window" next to a +49 mg/dL rise, or "Absorption nearly complete" next
-  // to "100% processed / 75 of 75 g absorbed".
-  //
-  // ORDERING INVARIANT: verdict (and its absorptionStatus) MUST be computed
-  // before absorptionCaption, because the caption string reads verdict
-  // fields in the past-peak branches. If the caption is hoisted above the
-  // verdict call, the past-peak path throws a TDZ ReferenceError and the
-  // CardErrorBoundary renders its fallback. Do not reorder.
+  // verdict so the short summary and its detail stay consistent.
   const maxRise = Number.isFinite(glucoseAnalysis.deltaFromBaseline)
     ? glucoseAnalysis.deltaFromBaseline
     : (Number.isFinite(peakOutcome) && Number.isFinite(glucoseAtStart)
@@ -270,30 +261,13 @@ export default function MealReviewAtAGlance({ mealInsight, glucoseReadings }) {
   const insightLine = verdict.glucoseVerdict;
   const reconciliation = verdict.reconciliation;
 
-  // Absorption caption from the reconciler's status tier. The reconciler
-  // handles the terminal case (>= 99% AND absorbed == total → "complete")
-  // and keeps "nearly complete" ONLY for 90-98%. The first-wave caption
-  // (peaked X min ago) is appended when the first wave has passed but
-  // absorption isn't terminal yet. verdict is declared above this IIFE so
-  // the past-peak branches resolve without a TDZ ReferenceError.
-  const absorptionCaption = (() => {
-    if (firstWavePassed && absorptionPct < 99) {
-      if (isDualWaveMeal && glucoseAnalysis.secondRise) {
-        return `${verdict.absorptionStatus}. First wave peaked ${peakMinAgo}m ago, a second wave appeared.`;
-      }
-      if (isDualWaveMeal) {
-        return `${verdict.absorptionStatus}. First wave peaked ${peakMinAgo}m ago, watching for a second.`;
-      }
-      return `${verdict.absorptionStatus}. Absorption peaked ${peakMinAgo}m ago.`;
-    }
-    if (!firstWavePassed && absorptionPct < 5) {
-      return "Just starting to absorb";
-    }
-    if (!firstWavePassed) {
-      return isDualWaveMeal ? "Rising through the first wave" : "Rising toward peak";
-    }
-    return verdict.absorptionStatus;
-  })();
+  const gramsIn = Math.round(totalCarbs);
+  const gramsLeft = Math.max(0, gramsIn - Math.round(totalAbsorbed));
+  const summary = [
+    SHAPE_LINES[verdict.glucoseVerdictKey] ?? insightLine,
+    `${gramsIn} g in. ${gramsLeft} g still working.`,
+    PEAK_LINES[verdict.reconciliationTiming],
+  ].filter(Boolean);
 
 
   // ---- Insulin / math (display values) ----
@@ -335,13 +309,9 @@ export default function MealReviewAtAGlance({ mealInsight, glucoseReadings }) {
   const rescueGrams = Number.isFinite(d.rescueCarbs) && d.rescueCarbs > 0 ? Math.round(d.rescueCarbs) : 0;
   const rescueEntries = Array.isArray(d.rescueCarbEntries) ? d.rescueCarbEntries : [];
 
-  const mealName = d.meal?.food_name || d.meal?.name || "Meal";
-
   // ---- Detail lines (display only, nothing recalculated) ----
   // The meal's own logged doses, drawn inside this meal's dose disclosure.
   const mealDoses = Array.isArray(d.mealGroup?.doses) ? d.mealGroup.doses : [];
-
-  const comparison = comparisonFor(verdict.reconciliationTiming, reconciliation);
 
   // This meal's own observed summary, stated inside this meal's own expansion.
   // The reconciler's sentence is the source; the peak timing is added only when
@@ -383,14 +353,14 @@ export default function MealReviewAtAGlance({ mealInsight, glucoseReadings }) {
   return (
     <div className="pb-2">
       <DosePlanCard
+        summary={summary}
+        timeline={timeline}
         stillInPlay={{
-          mealName,
           tooEarly: tooEarlyToRead,
           absorbed: Math.round(totalAbsorbed),
-          total: Math.round(totalCarbs),
+          total: gramsIn,
           progress: absorptionPct,
-          comparison,
-          aside: absorptionCaption,
+          aside: verdict.absorptionStatus,
           details: {
             pct: Math.round(absorptionPct),
             gPerHour: gPerHour.toFixed(1),

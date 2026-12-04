@@ -6,8 +6,8 @@ import MealAccordionRow from "./MealAccordionRow";
 import MealReviewAtAGlance from "@/components/rightnow/MealReviewAtAGlance";
 import { MR } from "./mealReviewTheme";
 import { analyzeGlucoseResponse } from "@/lib/mealGlucoseResponse";
-import { formatGlucose, glucoseUnitLabel, formatGlucoseReading, glucoseReadingUnit } from "@/lib/glucoseUnits";
-import { formatReadingAge } from "@/lib/glucoseStaleness";
+import { formatGlucoseReading } from "@/lib/glucoseUnits";
+import MealCollapsibleRow from "@/components/rightnow/MealCollapsibleRow";
 import { markMealReviewOpened } from "@/lib/mealReviewState";
 
 /**
@@ -40,19 +40,14 @@ function formatClock(time) {
   return new Date(time).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hour12: true });
 }
 
-// Same clock boundaries as src/lib/mealSlot.js: morning 5-11, afternoon 11-17,
-// evening 17-21. Late night has no period word, so the heading falls back to a
-// neutral one.
-function periodLabel(time) {
-  if (!Number.isFinite(time)) return null;
-  const hour = new Date(time).getHours();
-  if (hour >= 5 && hour < 11) return "morning";
-  if (hour >= 11 && hour < 17) return "afternoon";
-  if (hour >= 17 && hour < 21) return "evening";
-  return null;
+function elapsedHeadline(time, now) {
+  if (!Number.isFinite(time) || time > now) return null;
+  const minutes = Math.round((now - time) / 60000);
+  const wholeHours = { 60: "One hour in.", 120: "Two hours in.", 180: "Three hours in.", 240: "Four hours in." };
+  return wholeHours[minutes] ?? `${formatSpanWords(minutes)} in.`;
 }
 
-export default function MealReviewView({ meals = null, mealInsight = null, glucoseReadings, glucoseTrend, focusMealId = null }) {
+export default function MealReviewView({ meals = null, mealInsight = null, glucoseReadings, focusMealId = null }) {
   const now = Date.now();
 
   // One normalised list for both cases: several overlapping meals, or the
@@ -151,36 +146,8 @@ export default function MealReviewView({ meals = null, mealInsight = null, gluco
   }, [glucoseReadings, windowFrom, targetLow, targetHigh, windowStartValue]);
 
   const readings = Array.isArray(glucoseReadings) ? glucoseReadings : [];
-  const latestReadingTime = readings.reduce((best, reading) => {
-    const t = new Date(reading?.recorded_at).getTime();
-    if (!Number.isFinite(t) || t > now) return best;
-    return best == null || t > best ? t : best;
-  }, null);
-  const readingAgeMin = latestReadingTime != null ? (now - latestReadingTime) / 60000 : null;
   const hasPostMealReading =
     Number.isFinite(windowFrom) && readings.some((reading) => new Date(reading?.recorded_at).getTime() > windowFrom);
-
-  // Direction is only spoken when the app already computed it from several
-  // recent readings and the newest reading is current. Otherwise the sentence
-  // is left out entirely rather than filled with a guess.
-  const trendPhrase = glucoseTrend?.word || null;
-  const showDirection = Boolean(trendPhrase) && readingAgeMin != null && readingAgeMin <= 20;
-  const sentence = showDirection ? `Your glucose is ${trendPhrase} now.` : null;
-
-  const period = periodLabel(windowFrom);
-  const headline = period ? `Your ${period}, so far` : "Since you ate";
-  const headlineItalic = period ? "so far" : null;
-
-  const glucoseNow = primary?.latestGlucose ?? primary?.startGlucose ?? null;
-  const currentQualifier = readings.find(r => Date.parse(r.recorded_at) === latestReadingTime && Number(r.value) === glucoseNow)?.value_qualifier;
-  const reading = Number.isFinite(glucoseNow)
-    ? {
-        value: formatGlucoseReading(glucoseNow, currentQualifier),
-        unit: glucoseReadingUnit(glucoseNow, currentQualifier),
-        trend: showDirection ? trendPhrase : null,
-        freshness: latestReadingTime != null ? formatReadingAge(latestReadingTime) : null,
-      }
-    : null;
 
   if (!entries.length || !primary?.hasMeal) {
     return (
@@ -230,36 +197,36 @@ export default function MealReviewView({ meals = null, mealInsight = null, gluco
     peakMode: singleMeal ? "peak" : "highest",
   };
 
+  const headline = elapsedHeadline(singleMeal ? primary.time : windowFrom, now);
+  const timeline = <TimelineCard title="Your glucose" stats={stats} note={note} chartProps={chartProps} />;
+
   return (
     <div className="space-y-4 pb-2">
-      <MealReviewHero
-        eyebrow={singleMeal ? "Meal review" : `Meal review · ${entries.length} meals`}
-        headline={headline}
-        headlineItalic={headlineItalic}
-        sentence={sentence}
-        reading={reading}
-      />
-
-      <TimelineCard
-        title="Your glucose"
-        stats={stats}
-        note={note}
-        chartProps={chartProps}
-      >
-        {entries.map((entry, index) => (
-          <MealAccordionRow
-            key={entry.id}
-            first={index === 0}
-            name={entry.name}
-            time={formatClock(entry.time)}
-            carbs={entry.carbs}
-            open={openIds.includes(entry.id)}
-            onToggle={() => toggleMeal(entry.id)}
-          >
-            <MealReviewAtAGlance mealInsight={entry.insight} glucoseReadings={glucoseReadings} />
-          </MealAccordionRow>
-        ))}
-      </TimelineCard>
+      {headline && <MealReviewHero headline={headline} />}
+      <MealReviewCard>
+        {singleMeal ? (
+          <MealReviewAtAGlance key={primary.id} mealInsight={primary.insight} glucoseReadings={glucoseReadings} timeline={timeline} />
+        ) : (
+          <>
+            {entries.map((entry, index) => (
+              <MealAccordionRow
+                key={entry.id}
+                first={index === 0}
+                name={entry.name}
+                time={formatClock(entry.time)}
+                carbs={entry.carbs}
+                open={openIds.includes(entry.id)}
+                onToggle={() => toggleMeal(entry.id)}
+              >
+                <MealReviewAtAGlance mealInsight={entry.insight} glucoseReadings={glucoseReadings} />
+              </MealAccordionRow>
+            ))}
+            <div className="px-5">
+              <MealCollapsibleRow label="Where this comes from">{timeline}</MealCollapsibleRow>
+            </div>
+          </>
+        )}
+      </MealReviewCard>
     </div>
   );
 }

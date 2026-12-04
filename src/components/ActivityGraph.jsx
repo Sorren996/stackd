@@ -30,6 +30,7 @@ import ReferenceLabels from "@/components/graph/ReferenceLabels";
 import MealEditOverlay from "@/components/insulin/MealEditOverlay";
 import { clusterCarbGroups, findMealGroupAtTime } from "@/lib/concurrentMeals";
 import ProjectionOverlay from "@/components/graph/ProjectionOverlay";
+import CarbEventMarker from "@/components/graph/CarbEventMarker";
 import ProjectionEstimateStrip from "@/components/graph/ProjectionEstimateStrip";
 import RisePromptSection from '@/components/graph/RisePromptSection';
 
@@ -54,7 +55,8 @@ const GLUCOSE_CHART_HEIGHT = 234;
 // Small top margin: the reading row now lives above the chart in normal flow,
 // so the plot only needs enough headroom for the reference labels that sit
 // above the highest line.
-const GLUCOSE_MARGIN_TOP = 22;
+// Reserve headroom above the highest reading for the full meal marker.
+const GLUCOSE_MARGIN_TOP = 24;
 const GLUCOSE_PLOT_HEIGHT = GLUCOSE_CHART_HEIGHT - GLUCOSE_MARGIN_TOP;
 const CARB_LANE_HEIGHT = 34;
 const INSULIN_PLOT_HEIGHT = 46;
@@ -1734,70 +1736,27 @@ function ActivityGraph({ doses, activeInsulinBreakdown = [], glucoseReadings = [
 
                 )}
 
-          {/* Tappable meal markers ON the glucose curve */}
+          {/* Meal and rescue markers paint above every trace layer. */}
           {filters.carbs && positionedCarbMarkers.map(({ entry, x, trueX, displaced }) => {
-                  const entryTime = new Date(entry.consumed_at).getTime();
-                  if (!Number.isFinite(entryTime) || entryTime < domainStart || entryTime > domainEnd) return null;
-                  const glucoseAt = getGlucoseAt(entryTime);
-                  if (!glucoseAt) return null;
-                  const ringY = getGlucoseY(glucoseAt.plotValue);
-                  const isRescue = entry.is_rescue_carb === true || entry.classification === "rescue_carbs";
-                  return (
-                    <div key={`marker_${entry.id}`}>
-                {displaced &&
-                      <div
-                        className="absolute z-[7] pointer-events-none"
-                        style={{
-                          left: Math.min(x, trueX),
-                          top: ringY,
-                          width: Math.abs(x - trueX),
-                          borderTop: "1px dotted #3f3830",
-                          opacity: 0.3
-                        }} />
-
-                      }
-                <div
-                        className="absolute z-[8] cursor-pointer"
-                        style={{ left: x, top: ringY, transform: "translate(-50%, -50%)" }}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          const tappedTime = new Date(entry.consumed_at).getTime();
-                          // A rescue carb is never part of a meal: it opens on
-                          // its own, so treatment carbs can't drag a meal in.
-                          if (isRescue) {
-                            setEditingMeal([entry]);
-                            return;
-                          }
-                          // The exact cluster that was tapped — the same 30-minute
-                          // chained groups the review cards use, so the editor
-                          // never sweeps in a neighbouring meal.
-                          const groups = clusterCarbGroups(
-                            filteredCarbEntries,
-                            glucoseReadings,
-                            doses
-                          );
-                          const group = findMealGroupAtTime(groups, tappedTime);
-                          setEditingMeal(group?.carbEntries?.length ? group.carbEntries : [entry]);
-                        }}>
-                        
-                  <div
-                          className="rounded-full transition hover:scale-110"
-                          style={{
-                            width: 12,
-                            height: 12,
-                            border: `1.5px solid ${isRescue ? "#8a6db8" : "#3f3830"}`,
-                            background: "#f7f1e8"
-                          }} />
-                        
-                </div>
-              </div>);
-
-                })}
-
-          {/* Nothing is positioned here. The one marker on screen is drawn
-                                   last inside the trace layer's own svg, at the coordinate the
-                                   scrub position gives it, so it can only ever move with the
-                                   line it marks. */}
+            const entryTime = new Date(entry.consumed_at).getTime();
+            if (!Number.isFinite(entryTime) || entryTime < domainStart || entryTime > domainEnd) return null;
+            const glucoseAt = getGlucoseAt(entryTime);
+            if (!glucoseAt) return null;
+            const isRescue = entry.is_rescue_carb === true || entry.classification === "rescue_carbs";
+            return (
+              <CarbEventMarker
+                key={entry.id}
+                x={x} y={getGlucoseY(glucoseAt.plotValue)} trueX={trueX}
+                displaced={displaced} isRescue={isRescue}
+                onSelect={() => {
+                  if (isRescue) return setEditingMeal([entry]);
+                  const groups = clusterCarbGroups(filteredCarbEntries, glucoseReadings, doses);
+                  const group = findMealGroupAtTime(groups, entryTime);
+                  setEditingMeal(group?.carbEntries?.length ? group.carbEntries : [entry]);
+                }}
+              />
+            );
+          })}
 
           </>
               }

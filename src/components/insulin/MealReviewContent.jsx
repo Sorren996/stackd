@@ -215,18 +215,9 @@ export default function MealReviewContent({ mealInsight, monitoringStatus, gluco
       {/* Annotation under chart */}
       <p className="mt-2 text-[12px] leading-relaxed" style={{ color: PALETTE.muted }}>
         {(() => {
-          const absorbedStr = absorption.absorbed;
-          const remainingStr = absorption.remaining;
-          if (absorption.pct >= 99 && absorption.remaining === 0) {
-            return <>Absorption <em className="font-serif-italic" style={{ color: PALETTE.ink }}>complete</em>.</>;
-          }
-          if (absorption.pct >= 90) {
-            return <>Absorption nearly complete, <em className="font-serif-italic" style={{ color: PALETTE.ink }}>settling</em> toward your range.</>;
-          }
-          if (absorption.pct >= 50) {
-            return <>{absorbedStr} g absorbed, {remainingStr} g still in play, <em className="font-serif-italic" style={{ color: PALETTE.ink }}>finding its balance</em>.</>;
-          }
-          return <>Absorption underway, <em className="font-serif-italic" style={{ color: PALETTE.ink }}>gently rising</em> as carbs take effect.</>;
+          if (absorption.pct >= 99 && absorption.remaining === 0) return "Done.";
+          if (absorption.pct >= 90) return "Almost done.";
+          return "Still working.";
         })()}
       </p>
 

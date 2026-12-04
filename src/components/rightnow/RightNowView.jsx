@@ -30,7 +30,6 @@ export default function RightNowView({
   mealInsight,
   activeMeals,
   monitoringStatus,
-  glucoseTrend,
   onEditDose,
   onDeleteDose,
   onResolve,
@@ -121,7 +120,6 @@ export default function RightNowView({
                 <MealReviewView
                   meals={hasStack ? activeMeals : null}
                   mealInsight={mealInsight}
-                  glucoseTrend={glucoseTrend}
                   glucoseReadings={glucoseReadings}
                   focusMealId={focusMealId}
                 />
