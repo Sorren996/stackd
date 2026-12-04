@@ -22,20 +22,6 @@ export default function MealReviewView({ meals, mealInsight, glucoseReadings, fo
   const sheet = useRef(null), scrolled = useRef(false);
   useLayoutEffect(() => { if (selected === 1 && focus && open.includes(focus) && !scrolled.current) { sheet.current?.scrollIntoView({ block: 'start', behavior: 'instant' }); scrolled.current = true; } }, [selected, focus, open]);
   const d = entries[0]?.insight.details, empty = mealInsight?.details;
-  // Every food in the window, each once, for the aggregate carb curve.
-  const windowCarbs = useMemo(() => {
-    const seen = new Set();
-    return entries
-      .flatMap((e) => e.insight.details.mealGroup?.carbEntries?.length ? e.insight.details.mealGroup.carbEntries : [e.insight.details.meal])
-      .filter((food) => {
-        if (!food) return false;
-        const key = food.id || `${food.consumed_at}-${food.carbs}`;
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      });
-  }, [entries]);
-
   const show = (type, item, rect) => { setConfirmDelete(false); setPopover(item ? { type, item, rect } : null); };
   const handlers = useMemo(() => ({
     dose: {
@@ -74,7 +60,7 @@ export default function MealReviewView({ meals, mealInsight, glucoseReadings, fo
     {visible && <><ReviewTabs selected={selected} setSelected={(next) => { setOpenRow(null); setSelected(next); }}
       insulin={<ReviewInsulin visible={selected === 0} totalUnits={totalUnits} breakdown={breakdown} estimateAt={estimateAt} basal={basal} doses={doses} actions={handlers} openRow={openRow} setOpenRow={setOpenRow} />}
       meal={entries.length ? <><p className="mr-text" style={{ margin: '8px 0' }}>Review window: {clock(from)} to {clock(to)}</p>
-        <MealWindowChart glucoseReadings={readings} from={from} to={to} now={now} targetLow={d.targetLow} targetHigh={d.targetHigh} markers={entries} carbEntries={windowCarbs} doses={doses} startValue={entries.at(-1).insight.details.glucoseValue}
+        <MealWindowChart glucoseReadings={readings} from={from} to={to} now={now} targetLow={d.targetLow} targetHigh={d.targetHigh} markers={entries} startValue={entries.at(-1).insight.details.glucoseValue}
           onMarkerTap={(m, rect) => handlers.meal.tap(m.insight.details.mealGroup?.carbEntries || [], rect)}
           onMarkerLongPress={(m, rect) => show('carbs', m.insight.details.mealGroup?.carbEntries?.[0] || null, rect)} />
         {entries.map(entry => <ReviewMeal key={entry.id} entry={entry} open={open.includes(entry.id)} onToggle={() => toggle(entry.id)} readings={readings} now={now} actions={handlers} openRow={openRow} setOpenRow={setOpenRow} />)}

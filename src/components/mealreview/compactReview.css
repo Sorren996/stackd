@@ -57,16 +57,4 @@
 .mr-sheet footer .mr-note{margin:8px auto 0;text-align:center}
 .mr-empty{padding:12px 0;font-size:11px;line-height:1.5;color:var(--mr-faint)}
 .mr-empty b{display:block;font-weight:600;color:var(--mr-ink)}
-.mr-wait{height:76px;display:grid;place-items:center;text-align:center;font-size:11px;color:var(--mr-faint)}
-
-/* ── The window's one card: trace, strip, ticks, caption ──────────
-   One cream card, one column, bands split by 1px hairlines. Every
-   text element is HTML on a row beneath its plot, never inside an
-   SVG, so nothing can clip. */
-.mr-plot-card{background:var(--mr-card);border:1px solid var(--mr-line);border-radius:24px;padding:16px}
-.mr-rule{height:1px;background:var(--mr-line)}
-.mr-ticks{position:relative;height:15px;margin:0 8px}
-.mr-ticks span{position:absolute;top:1px;transform:translateX(-50%);font-size:10px;line-height:1.2;color:var(--mr-faint);white-space:nowrap;font-variant-numeric:tabular-nums}
-.mr-caption-row{display:flex;align-items:baseline;gap:12px;margin:0 8px;padding-top:10px}
-.mr-caption{font-size:11px;line-height:1.4;color:var(--mr-muted);white-space:nowrap}
-.mr-caption-label{margin-left:auto;font-size:9px;font-weight:700;letter-spacing:.14em;color:#8F7E6B;white-space:nowrap}
+.mr-wait{height:120px;display:grid;place-items:center;text-align:center;font-size:11px;color:var(--mr-faint)}
