@@ -126,17 +126,16 @@ export function applyResidualBand(trajectory, fit) {
     audit.push({ horizon:p.min_offset, baseLower:centre-baseHalf,baseUpper:centre+baseHalf, halfWidth:roundBand(carried), lowerOffset:roundBand(centre-carried),upperOffset:roundBand(centre+carried) });
     return { ...p, lower:roundBand(p.value+centre-carried),upper:roundBand(p.value+centre+carried) };
   });
-  const lastUsable = full.filter(p => (p.upper-p.lower)/2 <= 45).at(-1)?.min_offset || 0;
-  const end = Math.min(full.at(-1)?.min_offset || 0,Math.max(30,lastUsable));
-  return { trajectory:full.filter(p=>p.min_offset <= end), fullTrajectory:full, summary:{
+  const end = full.at(-1)?.min_offset || 0;
+  return { trajectory:full, fullTrajectory:full, summary:{
     method:'recency_weighted_residual_quantiles',version:BAND_VERSION,residualSign:'actual_minus_predicted',
     percentiles:[0.1,0.9],nominalCoverage:0.8,halfLifeDays:14,sampleCount:fit.sampleCount,horizons:fit.byHorizon,
     coverage:fit.guard.coverage,coverageSampleCount:fit.guard.count,coverageScale:fit.guard.scale,coverageAction:fit.guard.action,
     measuredCoverageScale:fit.guard.measuredScale,coverageWindow:50,defaultBlend: Object.values(fit.byHorizon).some(v=>v.defaultBlend),
     volatilityThreshold:fit.volatilityThreshold,volatilitySplitRule:'per_horizon_both_buckets_at_least_30',
-    halfWidthFloor:8,floorAfterMinutes:10,halfWidthCap:75,truncateHalfWidth:45,minimumDrawMinutes:30,
+    halfWidthFloor:8,floorAfterMinutes:10,halfWidthCap:75,drawPolicy:'full_trajectory',
     trajectoryEndsAtMinutes:end,untruncatedHorizonMinutes:full.at(-1)?.min_offset || 0,bandAudit:audit,
-    shadowForecastPoints:full.filter(p=>p.min_offset>end && RESIDUAL_HORIZONS.includes(p.min_offset)),
+    shadowForecastPoints:[], // All computed horizons are drawn.
     calibrationAt:new Date(fit.now).toISOString(),biasMode:'shadow_only'
   }};
 }

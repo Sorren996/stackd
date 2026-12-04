@@ -1812,7 +1812,7 @@ function ActivityGraph({ doses, activeInsulinBreakdown = [], glucoseReadings = [
             <div className="h-[2.75px] w-3 rounded-full" style={{ background: "#8c4a28" }} />
             <span className="text-[10px] font-medium" style={{ color: "#7a6b5d" }}>received</span>
           </div>
-          {projection &&
+          {showTraceLayer && scrubAnchor && scrubHorizon?.kind === FORECAST_KIND &&
             <>
               <div className="flex items-center gap-1.5">
                 <div className="h-[2.5px] w-3 border-t-2 border-dashed" style={{ borderColor: "#AF751B", opacity: 0.9 }} />

@@ -254,6 +254,8 @@ export default function ProjectionOverlay({
         />
       )}
 
+      {dashedPath && <circle cx={xOf(forecastPoints.at(-1).time)} cy={yOf(plotOf(forecastPoints.at(-1)))} r={3.5} fill={FORECAST_STROKE} />}
+
       {/* One centre marker above the chart layers, with no interaction target. */}
       <g ref={markerRef} style={{ pointerEvents: "none" }}>
         <circle r={9} fill={MARKER_INK} fillOpacity={0.12} />

@@ -40,10 +40,12 @@ test('legacy over-coverage does not shrink newly fitted percentiles twice',()=>{
  const point=applyResidualBand(defaultLine,fit).fullTrajectory.find(p=>p.min_offset===30);
  assert.ok((point.upper-point.lower)/2>=19.99);
 });
-test('truncate at last useful five-minute point, retaining at least thirty minutes',()=>{
+test('wide intervals preserve every median and band point through the final horizon',()=>{
  const rows=[15,30,45,60,90,120].flatMap(h=>Array.from({length:40},(_,i)=>sample(h,i%2?h:-h,i)));
  const b=applyResidualBand(defaultLine,fitResidualBand(rows,.4,defaultLine,{},now));
- assert.equal(b.trajectory.at(-1).min_offset,45);assert.equal(b.summary.shadowForecastPoints.at(-1).min_offset,120);
+ assert.deepEqual(b.trajectory.map(p=>p.min_offset),defaultLine.map(p=>p.min_offset));
+ assert.ok(b.trajectory.every(p=>Number.isFinite(p.lower)&&Number.isFinite(p.upper)));
+ assert.equal(b.summary.trajectoryEndsAtMinutes,120);assert.deepEqual(b.summary.shadowForecastPoints,[]);
 });
 const generated=now-180*M,anchor=generated-M;
 const p={id:'p',user_id:'owner',generated_at:iso(generated),anchor_time:iso(anchor),trajectory:[{time:iso(anchor+30*M),min_offset:30,value:100,lower:90,upper:110}],input_snapshot:{meals:[],doses:[]},data_quality:{volatilitySd:.4,activeDoseCount:1}};
