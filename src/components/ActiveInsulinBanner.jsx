@@ -786,7 +786,7 @@ function MetricCard({ label, value, sub, status, color, tooltipId, openTooltip, 
 
 }
 
-export default function ActiveInsulinBanner({ doses = [], latestGlucose, liveReadingPending = false, liveReadingRefreshing = false, liveReadingUnverified = false, snapshotNow, resumeRevision = 0, secondaryUnverified = false, glucoseReadings = [], balanceReadings = glucoseReadings, historyReady = true, historyLoading = false, historyError = false, carbEntries = [], graphSlot = null, onEditGlucose = null, onEditDose = null, onDeleteDose = null, connectBanner = null }) {
+export default function ActiveInsulinBanner({ doses = [], latestGlucose, liveReadingPending = false, liveReadingRefreshing = false, liveReadingUnverified = false, snapshotNow, resumeRevision = 0, secondaryUnverified = false, glucoseReadings = [], balanceReadings = glucoseReadings, historyReady = true, historyLoading = false, historyError = false, carbEntries = [], graphSlot = null, onEditGlucose = null, onEditDose = null, onDeleteDose = null, onEditLog = null, connectBanner = null }) {
   const [insulinSettings, setInsulinSettings] = useState(readInsulinSettings);
   const [targetRange, setTargetRange] = useState(readTargetRange);
   const [centerGlucoseStatus, setCenterGlucoseStatus] = useState(null);
@@ -1281,14 +1281,8 @@ export default function ActiveInsulinBanner({ doses = [], latestGlucose, liveRea
         monitoringStatus={highProteinFatStatus}
         glucoseTrend={trend}
         glucoseReadings={safeGlucoseReadings}
-        onEditDose={onEditDose ? (id) => {
-          const dose = safeDoses.find((d) => d.id === id);
-          if (dose) onEditDose({ type: "insulin", item: dose });
-        } : null}
-        onDeleteDose={onDeleteDose ? (id) => {
-          const dose = safeDoses.find((d) => d.id === id);
-          if (dose) onDeleteDose({ type: "insulin", item: dose });
-        } : null}
+        doses={safeDoses}
+        onEditLog={onEditLog}
         onAddLog={() => {
           if (typeof window !== "undefined") {
             window.dispatchEvent(new Event("stackd-open-log-menu"));

@@ -1,16 +1,68 @@
-import {useState} from 'react';
+import { useState } from 'react';
 import ReviewDisclosure from '@/components/mealreview/ReviewDisclosure';
 import ReviewBasal from '@/components/mealreview/ReviewBasal';
 import ReviewDoseBar from '@/components/mealreview/ReviewDoseBar';
 import IobDecayChart from '@/components/insulin/IobDecayChart';
-import {clock} from '@/components/mealreview/reviewDisplay';
-import {formatRemainingValue} from '@/lib/remainingInsulin';
-import {isBasalInsulinType} from '@/lib/insulinPharmacology';
-export default function ReviewInsulin({totalUnits,breakdown=[],visible,estimateAt,basal}) {
- const [graph,setGraph]=useState(false),active=breakdown.filter(d=>d.iob>0&&!isBasalInsulinType(d.type)).sort((a,b)=>a.time-b.time);
- return <><section className="mr-meal"><header className="text-xs"><strong className="uppercase tracking-[.15em]">Insulin on board</strong> <span className="text-ink-muted">Estimated</span></header>
- <p className="my-2"><span className="font-display text-4xl">{active.length?formatRemainingValue(totalUnits):'Nothing on board'}</span>{active.length>0 && <span className="ml-2 text-ink-muted">u on board</span>}</p><div className="flex justify-between text-xs text-ink-muted"><span>{active.length} active {active.length===1?'dose':'doses'}</span><span>as of {clock(estimateAt)}</span></div>
- {active.length>0 && <><h3 className="mt-5 mb-2 text-[10px] font-bold uppercase tracking-[.15em]">Remaining by dose</h3><p className="flex flex-wrap gap-x-3 text-xs text-ink-muted">{['Estimated remaining','Logged amount'].map((label,i)=><span key={label}><i className="mr-1 inline-block size-2 rounded-full" style={{background:i?'var(--mr-line)':'var(--mr-copper)'}}/>{label}</span>)}</p>
- {active.map(d=><ReviewDoseBar key={d.id} dose={d} visible={visible}/>)}<p className="my-3 text-xs text-ink-muted">Each bar is scaled to its own logged amount. The fill shows the share estimated to remain, not the strength of its activity.</p>
- <ReviewDisclosure heading={<strong className="mr-auto text-sm">View activity</strong>} open={graph} onToggle={()=>setGraph(g=>!g)}><IobDecayChart bolusDoses={active} basalDoses={[]} now={estimateAt}/><p className="text-xs text-ink-muted">The curves share one scale, so a larger dose draws a taller curve.</p></ReviewDisclosure></>}</section><ReviewBasal basal={basal}/></>;
+import { clock } from '@/components/mealreview/reviewDisplay';
+import { formatRemainingValue } from '@/lib/remainingInsulin';
+import { isBasalInsulinType } from '@/lib/insulinPharmacology';
+
+export default function ReviewInsulin({ totalUnits, breakdown = [], visible, estimateAt, basal, doses = [], actions, openRow, setOpenRow }) {
+  const [graph, setGraph] = useState(false);
+  const byId = new Map(doses.map((dose) => [dose.id, dose]));
+  const active = breakdown.filter((d) => d.iob > 0 && !isBasalInsulinType(d.type)).sort((a, b) => a.time - b.time);
+
+  return (
+    <>
+      <section className="mr-section" style={{ borderTop: 'none', paddingTop: 2 }}>
+        <header className="flex items-baseline justify-between">
+          <span className="mr-label">Insulin on board</span>
+          <span className="mr-note">Estimated</span>
+        </header>
+        {active.length ? (
+          <p style={{ marginTop: 10 }}>
+            <span className="mr-value">{formatRemainingValue(totalUnits)}</span>
+            <span className="mr-unit">u on board</span>
+          </p>
+        ) : <p className="mr-text" style={{ marginTop: 10 }}>Nothing on board right now.</p>}
+        <p className="mr-text" style={{ marginTop: 6, display: 'flex', justifyContent: 'space-between' }}>
+          <span>{active.length} active {active.length === 1 ? 'dose' : 'doses'}</span>
+          <span>as of {clock(estimateAt)}</span>
+        </p>
+      </section>
+
+      {active.length > 0 && (
+        <>
+          <section className="mr-section">
+            <h3 className="mr-label">Remaining by dose</h3>
+            <p className="mr-legend" style={{ marginTop: 6 }}>
+              <span><i className="mr-dot" style={{ background: 'var(--mr-marker)' }} />Estimated remaining</span>
+              <span><i className="mr-dot" style={{ background: 'var(--mr-track)' }} />Logged amount</span>
+            </p>
+            {active.map((dose) => {
+              const raw = byId.get(dose.id) || null;
+              return (
+                <ReviewDoseBar key={dose.id} dose={dose} visible={visible}
+                  open={openRow === dose.id}
+                  onOpenChange={(next) => setOpenRow(next ? dose.id : null)}
+                  onTap={(rect) => raw && actions.dose.tap(raw, rect)}
+                  onEdit={() => raw && actions.dose.edit(raw)}
+                  onDelete={() => raw && actions.dose.remove(raw)} />
+              );
+            })}
+            <p className="mr-note" style={{ marginTop: 8 }}>
+              Each bar is scaled to its own logged amount. The fill shows the share estimated to remain, not the strength of its activity.
+            </p>
+          </section>
+
+          <ReviewDisclosure heading={<strong className="mr-label">View activity</strong>} open={graph} onToggle={() => setGraph((g) => !g)}>
+            <IobDecayChart bolusDoses={active} basalDoses={[]} now={estimateAt} />
+            <p className="mr-note" style={{ paddingBottom: 10 }}>The curves share one scale, so a larger dose draws a taller curve.</p>
+          </ReviewDisclosure>
+        </>
+      )}
+
+      <ReviewBasal basal={basal} actions={actions} openRow={openRow} setOpenRow={setOpenRow} />
+    </>
+  );
 }
