@@ -58,3 +58,8 @@
 .mr-empty{padding:12px 0;font-size:11px;line-height:1.5;color:var(--mr-faint)}
 .mr-empty b{display:block;font-weight:600;color:var(--mr-ink)}
 .mr-wait{height:120px;display:grid;place-items:center;text-align:center;font-size:11px;color:var(--mr-faint)}
+
+/* ── The window's one card: glucose trace, hairline, balance strip ─ */
+.mr-plot-card{border:1px solid var(--mr-line);border-radius:24px;overflow:hidden}
+.mr-plot-rule{height:1px;background:var(--mr-line)}
+.mr-caption{padding:0 6px 10px;font-size:11px;line-height:1.5;color:var(--mr-muted)}

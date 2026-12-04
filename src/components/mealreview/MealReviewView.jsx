@@ -1,7 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { X, ChevronDown } from 'lucide-react';
 import MealWindowChart from '@/components/mealreview/MealWindowChart';
-import WindowBalanceChart from '@/components/mealreview/WindowBalanceChart';
 import ReviewMeal from '@/components/mealreview/ReviewMeal';
 import ReviewTabs from '@/components/mealreview/ReviewTabs';
 import ReviewInsulin from '@/components/mealreview/ReviewInsulin';
@@ -75,10 +74,9 @@ export default function MealReviewView({ meals, mealInsight, glucoseReadings, fo
     {visible && <><ReviewTabs selected={selected} setSelected={(next) => { setOpenRow(null); setSelected(next); }}
       insulin={<ReviewInsulin visible={selected === 0} totalUnits={totalUnits} breakdown={breakdown} estimateAt={estimateAt} basal={basal} doses={doses} actions={handlers} openRow={openRow} setOpenRow={setOpenRow} />}
       meal={entries.length ? <><p className="mr-text" style={{ margin: '8px 0' }}>Review window: {clock(from)} to {clock(to)}</p>
-        <MealWindowChart glucoseReadings={readings} from={from} to={to} now={now} targetLow={d.targetLow} targetHigh={d.targetHigh} markers={entries} startValue={entries.at(-1).insight.details.glucoseValue}
+        <MealWindowChart glucoseReadings={readings} from={from} to={to} now={now} targetLow={d.targetLow} targetHigh={d.targetHigh} markers={entries} carbEntries={windowCarbs} doses={doses} startValue={entries.at(-1).insight.details.glucoseValue}
           onMarkerTap={(m, rect) => handlers.meal.tap(m.insight.details.mealGroup?.carbEntries || [], rect)}
           onMarkerLongPress={(m, rect) => show('carbs', m.insight.details.mealGroup?.carbEntries?.[0] || null, rect)} />
-        <WindowBalanceChart carbEntries={windowCarbs} doses={doses} from={from} to={to} now={now} />
         {entries.map(entry => <ReviewMeal key={entry.id} entry={entry} open={open.includes(entry.id)} onToggle={() => toggle(entry.id)} readings={readings} now={now} actions={handlers} openRow={openRow} setOpenRow={setOpenRow} />)}
         <ReviewFooter entries={entries} /></> :
         <div className="mr-empty">{empty?.noActiveMeal ? 'No meal to review yet.' : mealInsight && !empty?.meal ? <><b>{mealInsight.value}</b><p>Add your insulin-to-carb ratio and sensitivity in Settings to see meal balance.</p></> : <><b>Meal review is gathering</b><p>Once your most recent nourishment and support are in, the review opens here.</p></>}</div>} /></>}

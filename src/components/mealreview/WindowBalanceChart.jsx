@@ -1,51 +1,47 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useMemo } from 'react';
 import { buildWindowBalance } from '@/lib/mealWindowBalance';
 import { monotoneXPath } from '@/lib/monotonePath';
 import { clock } from '@/components/mealreview/reviewDisplay';
 
-// Two aggregate curves across the review window: every meal's own absorption
-// shape and every dose's own activity shape, added up and drawn on one shared
-// axis. The axis carries no numbers — this describes timing, not a target.
+// A quiet strip under the window's glucose trace, sharing that trace's x
+// domain, its left and right insets and its card. It carries no axis of its
+// own: every meal's own absorption shape and every dose's own activity shape
+// are added up on the one clock above, and the two lines are named at their
+// right ends instead of in a legend row.
 const CARB = '#AF751B';
 const INSULIN = '#C97A4F';
 const CASING = '#FDF9F2';
 const RUST = '#8C4A28';
-const PLOT_H = 76;
-const PAD_TOP = 12;
+const HEIGHT = 84;
 const PAD_X = 6;
+const PAD_TOP = 16;
+const BASE = 72;
+const PLOT_H = BASE - PAD_TOP;
 const TICK = 4;
+// The chip needs this much room to the right of the marker; less and the
+// sentence moves into the caption line under the strip.
+const CHIP_CLEARANCE = 90;
+// Two baseline ticks closer than this would read as a comb, so the second is
+// dropped and the window thins itself.
+const TICK_GAP = 14;
 
-export default function WindowBalanceChart({ carbEntries = [], doses = [], from, to, now }) {
-  const host = useRef(null);
-  const [w, setW] = useState(320);
-  useLayoutEffect(() => {
-    const el = host.current;
-    if (!el) return undefined;
-    const measure = () => { if (el.clientWidth) setW(el.clientWidth); };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  const end = Math.min(Number(now) || Infinity, Number(to));
+export default function WindowBalanceChart({ carbEntries = [], doses = [], from, to, width }) {
   const balance = useMemo(
-    () => buildWindowBalance({ carbEntries, doses, from, to: end }),
-    [carbEntries, doses, from, end]
+    () => buildWindowBalance({ carbEntries, doses, from, to }),
+    [carbEntries, doses, from, to]
   );
+  if (!balance || !(width > 0)) return null;
+  const { points, mealTimes, doseTimes, crossing, fillFrom, fillTo, hasCarbs, hasInsulin } = balance;
 
-  if (!balance) return null;
-  const { start, points, mealTimes, doseTimes, crossing, fillFrom, fillTo, hasCarbs, hasInsulin } = balance;
-
-  const base = PAD_TOP + PLOT_H;
-  const height = base + TICK + 8;
-  const x = (t) => PAD_X + (w - PAD_X * 2) * (t - start) / Math.max(1, end - start);
-  const y = (v) => base - PLOT_H * v;
+  const span = Math.max(1, to - from);
+  const x = (t) => PAD_X + (width - PAD_X * 2) * (t - from) / span;
+  const y = (v) => BASE - PLOT_H * v;
   const carbPts = points.map((p) => ({ x: x(p.t), y: y(p.carbs) }));
   const insulinPts = points.map((p) => ({ x: x(p.t), y: y(p.insulin) }));
 
   const crossX = crossing ? x(crossing.t) : 0;
   const crossY = crossing ? y(crossing.value) : 0;
+
   let fillPath = '';
   if (crossing && fillFrom >= 0) {
     const top = carbPts.slice(fillFrom, fillTo).concat({ x: crossX, y: crossY });
@@ -54,16 +50,42 @@ export default function WindowBalanceChart({ carbEntries = [], doses = [], from,
       + ` L ${bottom.map((p) => `${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join(' L ')} Z`;
   }
 
-  const label = crossing ? `AHEAD UNTIL ${clock(crossing.t).toUpperCase()}` : '';
-  const labelX = Math.max(58, Math.min(w - 58, crossX));
+  const thinned = (times) => {
+    const kept = [];
+    let last = -Infinity;
+    [...times].sort((a, b) => a - b).forEach((t) => {
+      const px = x(t);
+      if (px - last < TICK_GAP) return;
+      last = px;
+      kept.push(t);
+    });
+    return kept;
+  };
+
+  // The two lines are named at their own right ends, nudged apart only when
+  // the ends would otherwise sit on top of each other.
+  const carbEndY = carbPts[carbPts.length - 1].y;
+  const insulinEndY = insulinPts[insulinPts.length - 1].y;
+  let carbLabelY = carbEndY - 4;
+  let insulinLabelY = insulinEndY - 4;
+  if (Math.abs(carbLabelY - insulinLabelY) < 11) {
+    if (carbLabelY <= insulinLabelY) { carbLabelY -= 6; insulinLabelY += 6; }
+    else { carbLabelY += 6; insulinLabelY -= 6; }
+  }
+  const clampLabel = (v) => Math.min(BASE - 2, Math.max(PAD_TOP, v));
+
+  const inChip = crossing && width - crossX >= CHIP_CLEARANCE;
+  const chipX = Math.max(30, Math.min(width - PAD_X, crossX));
+  const caption = crossing && !inChip ? `Carbs ahead until ${clock(crossing.t)}.` : '';
 
   return (
-    <div ref={host}>
-      <svg width="100%" height={height} role="img"
+    <>
+      <div className="mr-plot-rule" />
+      <svg width="100%" height={HEIGHT} role="img"
         aria-label={crossing
           ? `Estimated carb absorption and insulin activity across this review window. Carbs are ahead until ${clock(crossing.t)}.`
           : 'Estimated carb absorption and insulin activity across this review window.'}>
-        <line x1="0" x2={w} y1={base} y2={base} stroke="var(--mr-line)" />
+        <line x1={PAD_X} x2={width - PAD_X} y1={BASE} y2={BASE} stroke="var(--mr-line)" strokeWidth="1" />
 
         {fillPath && <path d={fillPath} fill={CARB} fillOpacity="0.14" stroke="none" />}
 
@@ -77,23 +99,25 @@ export default function WindowBalanceChart({ carbEntries = [], doses = [], from,
             strokeLinecap="round" strokeLinejoin="round" />
         </>}
 
-        {mealTimes.map((t) => <line key={`meal-${t}`} x1={x(t)} x2={x(t)} y1={base} y2={base - TICK}
-          stroke={CARB} strokeWidth="2.4" strokeLinecap="round" />)}
-        {doseTimes.map((t) => <line key={`dose-${t}`} x1={x(t)} x2={x(t)} y1={base} y2={base + TICK}
-          stroke={INSULIN} strokeWidth="2.4" strokeLinecap="round" />)}
+        {thinned(mealTimes).map((t) => <line key={`meal-${t}`} x1={x(t)} x2={x(t)} y1={BASE - TICK} y2={BASE}
+          stroke={CARB} strokeWidth="1.5" strokeLinecap="round" />)}
+        {thinned(doseTimes).map((t) => <line key={`dose-${t}`} x1={x(t)} x2={x(t)} y1={BASE} y2={BASE + TICK}
+          stroke={INSULIN} strokeWidth="1.5" strokeLinecap="round" />)}
 
         {crossing && <>
-          <line x1={crossX} x2={crossX} y1={PAD_TOP} y2={base} stroke={RUST} strokeOpacity="0.32"
+          <line x1={crossX} x2={crossX} y1={crossY} y2={BASE} stroke={RUST} strokeOpacity="0.35"
             strokeWidth="1" strokeDasharray="2 3" />
           <circle cx={crossX} cy={crossY} r="4.2" fill={RUST} stroke={CASING} strokeWidth="1.6" />
-          <text x={labelX} y={PAD_TOP - 3} textAnchor="middle" fontSize="9.5" fontWeight="700"
-            letterSpacing="0.1em" fill={RUST}>{label}</text>
+          {inChip && <text x={chipX} y={crossY - 8} textAnchor="middle" fontSize="9" fontWeight="700"
+            letterSpacing="0.1em" fill={RUST}>{`AHEAD UNTIL ${clock(crossing.t).toUpperCase()}`}</text>}
         </>}
+
+        {hasCarbs && <text x={width - PAD_X} y={clampLabel(carbLabelY)} textAnchor="end" fontSize="9"
+          fontWeight="700" letterSpacing="0.12em" fill={CARB}>CARBS</text>}
+        {hasInsulin && <text x={width - PAD_X} y={clampLabel(insulinLabelY)} textAnchor="end" fontSize="9"
+          fontWeight="700" letterSpacing="0.12em" fill={INSULIN}>INSULIN</text>}
       </svg>
-      <p className="mr-legend" style={{ marginTop: 4 }}>
-        <span><i className="mr-dot" style={{ background: CARB }} />Carbs</span>
-        <span><i className="mr-dot" style={{ background: INSULIN }} />Insulin</span>
-      </p>
-    </div>
+      {caption && <p className="mr-caption">{caption}</p>}
+    </>
   );
 }
