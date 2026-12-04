@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { X, ChevronDown } from 'lucide-react';
 import MealWindowChart from '@/components/mealreview/MealWindowChart';
+import WindowBalanceChart from '@/components/mealreview/WindowBalanceChart';
 import ReviewMeal from '@/components/mealreview/ReviewMeal';
 import ReviewTabs from '@/components/mealreview/ReviewTabs';
 import ReviewInsulin from '@/components/mealreview/ReviewInsulin';
@@ -22,6 +23,19 @@ export default function MealReviewView({ meals, mealInsight, glucoseReadings, fo
   const sheet = useRef(null), scrolled = useRef(false);
   useLayoutEffect(() => { if (selected === 1 && focus && open.includes(focus) && !scrolled.current) { sheet.current?.scrollIntoView({ block: 'start', behavior: 'instant' }); scrolled.current = true; } }, [selected, focus, open]);
   const d = entries[0]?.insight.details, empty = mealInsight?.details;
+  // Every food in the window, each once, for the aggregate carb curve.
+  const windowCarbs = useMemo(() => {
+    const seen = new Set();
+    return entries
+      .flatMap((e) => e.insight.details.mealGroup?.carbEntries?.length ? e.insight.details.mealGroup.carbEntries : [e.insight.details.meal])
+      .filter((food) => {
+        if (!food) return false;
+        const key = food.id || `${food.consumed_at}-${food.carbs}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+  }, [entries]);
 
   const show = (type, item, rect) => { setConfirmDelete(false); setPopover(item ? { type, item, rect } : null); };
   const handlers = useMemo(() => ({
@@ -64,6 +78,7 @@ export default function MealReviewView({ meals, mealInsight, glucoseReadings, fo
         <MealWindowChart glucoseReadings={readings} from={from} to={to} now={now} targetLow={d.targetLow} targetHigh={d.targetHigh} markers={entries} startValue={entries.at(-1).insight.details.glucoseValue}
           onMarkerTap={(m, rect) => handlers.meal.tap(m.insight.details.mealGroup?.carbEntries || [], rect)}
           onMarkerLongPress={(m, rect) => show('carbs', m.insight.details.mealGroup?.carbEntries?.[0] || null, rect)} />
+        <WindowBalanceChart carbEntries={windowCarbs} doses={doses} from={from} to={to} now={now} />
         {entries.map(entry => <ReviewMeal key={entry.id} entry={entry} open={open.includes(entry.id)} onToggle={() => toggle(entry.id)} readings={readings} now={now} actions={handlers} openRow={openRow} setOpenRow={setOpenRow} />)}
         <ReviewFooter entries={entries} /></> :
         <div className="mr-empty">{empty?.noActiveMeal ? 'No meal to review yet.' : mealInsight && !empty?.meal ? <><b>{mealInsight.value}</b><p>Add your insulin-to-carb ratio and sensitivity in Settings to see meal balance.</p></> : <><b>Meal review is gathering</b><p>Once your most recent nourishment and support are in, the review opens here.</p></>}</div>} /></>}
