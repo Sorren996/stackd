@@ -116,8 +116,8 @@ export function replayProjection(
 // ── Model identity ──────────────────────────────────────────────────────────
 // The shape engine is the superposition model (v2). Historical rows keep their
 // old label; nothing new is generated under the rate-balance versions.
-export const PROJECTION_MODEL_VERSION = "2.3.0-meal-context";
-export const BASELINE_MODEL_VERSION = "2.3.0-meal-context";
+export const PROJECTION_MODEL_VERSION = "2.4.0-residual-momentum";
+export const BASELINE_MODEL_VERSION = "2.4.0-residual-momentum";
 // DEPRECATED: learned multipliers are kept in shadow only and never shape a
 // projection, so no new projection is labelled personalized.
 export const PERSONALIZED_MODEL_VERSION = "1.1.0-personalized";
@@ -781,6 +781,7 @@ export function projectGlucose(
     horizonMin?: number;
     stepMin?: number;
     previousProjection?: any;
+    residualBandWillTruncate?: boolean;
     mealForecastState?: any;
     modelParams?: { rateAdjustmentFactor?: number } | null;
     mealModelParams?: { [key: string]: { speedFactor: number; magnitudeFactor: number } } | null;
@@ -981,7 +982,7 @@ export function projectGlucose(
     );
   // The longest honest horizon, or 15 minutes as the floor — a forecast is
   // drawn either way.
-  const drawLimitMin = usableHorizons.length > 0 ? usableHorizons[0] : Math.min(15, horizonMin);
+  const drawLimitMin = opts.residualBandWillTruncate ? horizonMin : usableHorizons.length > 0 ? usableHorizons[0] : Math.min(15, horizonMin);
 
   const trajectory: ProjectionPoint[] = [];
   let halfWidthSoFar = 0;

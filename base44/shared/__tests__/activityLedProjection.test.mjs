@@ -26,10 +26,11 @@ test('morning case remains activity-led across consecutive anchors',()=>{
   const mechanism=projectSuperposition({...args,anchorTime:dose.atTime+16*60000,anchorValue:145,readings:[]});
   assert.ok(mechanism.points[0].rate<0);
 });
-test('momentum is short lived and cannot displace more than about twenty',()=>{
+test('momentum has a forty-minute decay and stays within its velocity-scaled budget',()=>{
   const p=projectSuperposition({anchorTime:at('09:15'),anchorValue:150,readings:[120,130,140,150].map((value,i)=>({time:at('09:00')+i*300000,value,source:'dexcom'}))});
-  assert.equal(p.diagnostics.momentum.tauMin,12);
-  assert.ok(p.points.at(-1).value<=171);
+  assert.equal(p.diagnostics.momentum.tauMin,40);
+  assert.ok(p.points.at(-1).value>171);
+  assert.ok(p.points.at(-1).value<=150+p.diagnostics.momentum.displacementLimit+1);
 });
 test('a single opposite sample cannot flip the accepted momentum sign',()=>{
   const p=projectionOpening({readings:[100,110,105].map((value,i)=>({time:i*300000,value})),anchorTime:600000,velocity:-1,activeUnits:0,insulinRate:0,mechanism:0,previous:{acceptedSign:1,openingRate:1}});
@@ -44,6 +45,6 @@ test('duplicate timestamps including corrections count once in projection inputs
 });
 test('stored model label and split-rate diagnostics describe the actual engine',()=>{
   const result=projectGlucose(normalizeInputs(readings.map(r=>({...r,recorded_at:new Date(r.time).toISOString()})),[],[{units:26,administered_at:new Date(dose.atTime).toISOString(),insulin_type:'NovoLog'}],{insulin_sensitivity_mgdl_per_unit:10,meal_insulin_units_per_5g:1.5},at('09:45')));
-  assert.equal(result.modelVersion,'2.3.0-meal-context');
+  assert.equal(result.modelVersion,'2.4.0-residual-momentum');
   assert.equal(result.effectiveParameters.shapeEngine.splitRates.length,25);
 });

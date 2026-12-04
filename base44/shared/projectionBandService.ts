@@ -15,7 +15,7 @@ export async function residualBandForUser(sr,userId,trajectory,volatilitySd,now=
     const scale=1+0.25*evidenceGap;
     const widened=band.trajectory.map(p=>({...p,lower:p.value-(p.value-p.lower)*scale,upper:p.value+(p.upper-p.value)*scale}));
     const stop=widened.findIndex(p=>(p.upper-p.lower)/2>45);
-    band.trajectory=stop<0?widened:widened.slice(0,Math.max(1,stop));
+    band.trajectory=stop<0?widened:widened.filter((p,i)=>i<stop || p.min_offset<=band.summary.minimumDrawMinutes);
     band.summary.trajectoryEndsAtMinutes=band.trajectory.at(-1)?.min_offset||0;
     band.summary.mealEvidenceAdjustment={scale,minimumSamples:Math.min(...mealComponents.map(m=>m.sample_count||0)),validated:false};
   }
@@ -27,7 +27,7 @@ export async function residualBandForUser(sr,userId,trajectory,volatilitySd,now=
       const scale=1.15;
       const widened=band.trajectory.map(p=>({...p,lower:p.value-(p.value-p.lower)*scale,upper:p.value+(p.upper-p.value)*scale}));
       const stop=widened.findIndex(p=>(p.upper-p.lower)/2>45);
-      band.trajectory=stop<0?widened:widened.slice(0,Math.max(1,stop));
+      band.trajectory=stop<0?widened:widened.filter((p,i)=>i<stop || p.min_offset<=band.summary.minimumDrawMinutes);
       band.summary.trajectoryEndsAtMinutes=band.trajectory.at(-1)?.min_offset||0;
       band.summary.contextAdjustment={tag:contexts[0].tag,scale,validated:false};
     }

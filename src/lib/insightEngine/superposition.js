@@ -70,7 +70,7 @@ import { measureVelocity, VELOCITY_MAX_MGDL_PER_MIN } from "./measuredVelocity.j
 import { getInsulinProfile } from '../insulinPharmacology.js';
 import { projectionOpening, MOMENTUM_TAU, clampRate } from './projectionOpening.js';
 
-export const SUPERPOSITION_MODEL_VERSION = "2.3.0-meal-context";
+export const SUPERPOSITION_MODEL_VERSION = "2.4.0-residual-momentum";
 
 export const GRID_MIN = 5;
 const MINUTE_MS = 60 * 1000;
@@ -379,7 +379,8 @@ export function projectSuperposition(inputs) {
   const measured = measureVelocity(readings, anchorTime);
   const measuredVelocity = measured.velocity;
   const activeUnits = doseTerms.reduce((sum, d) => sum + d.units * (1 - insulinActionFraction((anchorTime-d.atTime)/MINUTE_MS,d.shape)),0);
-  const opening = projectionOpening({ readings, anchorTime, velocity: measuredVelocity,
+  const activeCarbs = mealTerms.reduce((sum,m)=>sum+m.carbs*(1-carbAbsorptionFraction((anchorTime-m.consumedAt)/MINUTE_MS,m.shape)),0) + rescueTerms.reduce((sum,r)=>sum+r.grams*(1-carbAbsorptionFraction((anchorTime-r.atTime)/MINUTE_MS,r.shape)),0);
+  const opening = projectionOpening({ readings, anchorTime, velocity: measuredVelocity, activeCarbs,
     activeUnits, insulinRate: insulinRateAt(0), mechanism: mechanisticRateAtAnchor, previous: previousProjection });
   const momentumStart = opening.momentum;
   const momentumDamped = opening.damped;
@@ -394,8 +395,8 @@ export function projectSuperposition(inputs) {
     const carbRate = carbRateAt(offset);
     const rescueRate = rescueRateAt(offset);
     const insulinRate = insulinRateAt(offset);
-    const momentum = momentumRate(offset, momentumStart);
-    const stabilityRate = opening.stabilityOffset * Math.exp(-offset / MOMENTUM_TAU_MIN);
+    const momentum = momentumRate(Math.max(0, offset - opening.carryMinutes), momentumStart);
+    const stabilityRate = opening.stabilityOffset * Math.exp(-offset / 12);
     const rate = clampRate(carbRate + rescueRate - insulinRate + momentum + stabilityRate);
 
     // Trapezoid across the step, so a segment's slope is the average of the two

@@ -414,6 +414,7 @@ async function runGenerateProjectionForUser({
 
   const mealForecastState = await loadMealForecastState(sr, normalizedUserId, settings, now);
   const result = projectGlucose(snapshot, {
+    residualBandWillTruncate: true,
     mealForecastState,
     modelResolution,
     uncertaintyCalibration,

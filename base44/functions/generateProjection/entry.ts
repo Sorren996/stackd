@@ -76,13 +76,13 @@ export default async function (req: Request): Promise<Response> {
       const saved=record.input_snapshot;
       if (!saved?.readings || !saved?.meals || !saved?.doses) return Response.json({error:'Saved inputs unavailable'},{status:400});
       const at=Date.parse(record.generated_at);
-      const result=projectGlucose(normalizeInputs(saved.readings,saved.meals,saved.doses,saved.settings,at),{mealForecastState:saved.meal_forecast_state||null});
+      const result=projectGlucose(normalizeInputs(saved.readings,saved.meals,saved.doses,saved.settings,at),{mealForecastState:saved.meal_forecast_state||null,previousProjection:saved.previous_projection||null,modelResolution:saved.model_resolution||undefined});
       return Response.json({read_only:true,model_version:result.modelVersion,anchor:result.anchor,
         carb_rate_at_anchor:result.effectiveParameters?.shapeEngine?.carbRateAtAnchor,
         active_carbs:result.effectiveParameters?.shapeEngine?.activeCarbs,
         carb_sensitivity_mgdl_per_gram:result.effectiveParameters?.shapeEngine?.carbSensitivity,
         meal_components:result.effectiveParameters?.shapeEngine?.mealComponents,
-        opening:result.momentum,trajectory:result.trajectory});
+        opening:result.momentum,applied_rates:result.effectiveParameters?.shapeEngine?.splitRates,trajectory:result.trajectory});
     }
     const forceRefresh = body?.force === true;
     const payload = await generateProjectionForUser({

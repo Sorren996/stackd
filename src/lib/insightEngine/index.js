@@ -26,8 +26,8 @@
 // The shape engine is now the superposition model (v2). The old rate-balance
 // versions stay defined so historical rows keep their own label, but nothing
 // new is generated under them.
-export const PROJECTION_MODEL_VERSION = "2.3.0-meal-context";
-export const BASELINE_MODEL_VERSION = "2.3.0-meal-context";
+export const PROJECTION_MODEL_VERSION = "2.4.0-residual-momentum";
+export const BASELINE_MODEL_VERSION = "2.4.0-residual-momentum";
 // DEPRECATED: learned multipliers are kept in shadow only and no longer shape
 // a projection, so no new projection is ever labelled personalized.
 export const PERSONALIZED_MODEL_VERSION = "1.1.0-personalized";
