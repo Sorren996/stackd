@@ -3,7 +3,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useDexcomConnection } from "./useDexcomConnection";
 import { useAuth } from '@/lib/AuthContext';
-import { readStoredCacheOwner } from '@/lib/latestGlucoseCache';
 import { boundedRead } from '@/lib/resumeFreshness';
 import { requestGlucoseRefresh } from '@/lib/glucoseRefresh/coordinator';
 
@@ -75,7 +74,10 @@ export function useDexcomRefresh() {
           // latest reading timestamp — even when the frontend's own poll
           // didn't insert it (the scheduled workflow may have ingested it
           // first, so records_inserted is 0 but a newer reading now exists).
-          if (data?.latest_glucose_timestamp && readStoredCacheOwner() === ownerId) {
+          // This must not depend on the device's cached-reading marker: on a
+          // fresh device, or after that marker is cleared, the chart would
+          // otherwise never be told a newer reading exists.
+          if (data?.latest_glucose_timestamp) {
             invalidateGlucoseQueries(queryClient);
           }
 

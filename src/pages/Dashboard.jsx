@@ -116,6 +116,19 @@ export default function Dashboard() {
     }
   }, [rawLatestGlucoseRows, isFetchedAfterMount, latestQuerySuccess, user.id]);
 
+  // The hero and the chart read the same readings through two caches on two
+  // different clocks. When the hero holds a reading the chart's copy does not,
+  // the chart is re-read now instead of waiting for its own slower timer, so
+  // the two can never disagree about the newest point.
+  const newestReadingId = rawLatestGlucoseRows.find((row) => row.source !== "system")?.id ?? null;
+  useEffect(() => {
+    if (!newestReadingId) return;
+    const graphKey = ["glucose-readings", "graph", user.id];
+    const chartCopy = queryClient.getQueryData(graphKey);
+    if (!Array.isArray(chartCopy) || chartCopy.some((row) => row?.id === newestReadingId)) return;
+    queryClient.invalidateQueries({ queryKey: graphKey });
+  }, [newestReadingId, user.id, queryClient]);
+
   const { data: rawGlucoseReadings = EMPTY, dataUpdatedAt: historyLoadedAt, isFetching: historyFetching, error: historyError } = useQuery({
     queryKey: ["glucose-readings", "graph", user.id],
     queryFn: async ({ signal }) => {
