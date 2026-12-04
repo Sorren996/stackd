@@ -140,18 +140,30 @@ export default function ProjectionOverlay({
         const x = xOf(entry.time);
         return x >= visibleFrom && x <= visibleTo;
       };
+      // The live edge. A resting viewport centres the newest reading, but
+      // scrollLeft is a whole number of pixels, so the exact centre can land a
+      // hair before that reading's x. An at-or-before snap would then name the
+      // PREVIOUS reading while the newest one is drawn a pixel away, and the
+      // header would sit one reading behind the current value. Within a minute
+      // of the newest point, the newest reading is the one the marker is on.
+      const liveEdge = readings.length ? readings[readings.length - 1] : null;
+      const snapAt = (time) => {
+        if (liveEdge && Number.isFinite(liveEdge.time) && time < liveEdge.time
+          && liveEdge.time - time <= 60000) return liveEdge;
+        return snapToReading(readings, time, { isVisible });
+      };
       // A stretch the line actually covers: ride that same smoothed geometry.
       const runIndex = runs.findIndex((run) => run && run.length
         && centreTime >= run[0].time && centreTime <= run[run.length - 1].time);
       if (runIndex >= 0) {
         const y = monotoneXValue(runGeometry[runIndex], centreX);
         if (y != null) {
-          return { x: centreX, y, key: "line", centreTime, entry: snapToReading(readings, centreTime, { isVisible }) };
+          return { x: centreX, y, key: "line", centreTime, entry: snapAt(centreTime) };
         }
       }
       // Nothing drawn here: rest on the nearest real reading rather than in
       // empty space.
-      const entry = snapToReading(readings, centreTime, { isVisible });
+      const entry = snapAt(centreTime);
       if (!entry) return null;
       return { x: xOf(entry.time), y: yOf(plotOf(entry)), key: `reading:${entry.time}`, centreTime, entry };
     };
