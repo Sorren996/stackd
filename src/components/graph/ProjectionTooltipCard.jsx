@@ -32,7 +32,10 @@ const VALUE_BLOCK_PX = 40;
 const RANGE_BLOCK_PX = 34;
 
 function eyebrowFor(point) {
-  if (point.kind === "forecast") return `estimated in ${Math.max(1, Math.round(point.minOffset))} min`;
+  if (point.kind === "forecast") {
+    const minutes = Math.max(1, Math.round(point.minOffset));
+    return point.fallback ? `If steady · ${minutes} min ahead` : `estimated in ${minutes} min`;
+  }
   if (point.ageSeconds != null && point.ageSeconds < 90) return "now";
   if (point.ageSeconds == null) return "now";
   const minutes = Math.max(1, Math.round(point.ageSeconds / 60));
@@ -52,6 +55,7 @@ function rangeFor(point) {
     // A narrow band can round both endpoints to the same number (most often in
     // mmol/L), so the line says it once instead of printing the same value
     // twice. Compared on what is actually rendered, never on the raw numbers.
+    if (point.fallback) return `Reference range: ${lower} to ${upper}${unit}`;
     if (lower === upper) return `likely around ${lower}${unit}`;
     return `likely between ${lower} and ${upper}${unit}`;
   }

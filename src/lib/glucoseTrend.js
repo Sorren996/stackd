@@ -71,6 +71,28 @@ export function computeGlucoseTrend(readings) {
   return null;
 }
 
+// The home value and arrow share the same measurement batch. Use the newest
+// four distinct samples at or before that exact hero reading.
+export function resolveHomeGlucoseTrend(latest, readings, now, below) {
+  const anchor = Date.parse(latest?.recorded_at);
+  const maxAge = ['dexcom', 'dexcom_share'].includes(latest?.source) ? 8 : 15;
+  if (!Number.isFinite(anchor) || anchor > now || now - anchor >= maxAge * 60000) return null;
+  const distinct = new Map();
+  for (const reading of [latest, ...readings]) {
+    const at = Date.parse(reading?.recorded_at);
+    if (!Number.isFinite(at) || at > anchor || anchor - at > 20 * 60000 ||
+        reading.source === 'system' || reading.is_interpolated || reading.interpolated ||
+        reading.value == null || !Number.isFinite(Number(reading.value)) || distinct.has(at)) continue;
+    // This is a descriptive arrow for actual recent check-ins, not model input.
+    distinct.set(at, reading.source === 'manual' ? { ...reading, source: '' } : reading);
+  }
+  const recent = [...distinct.entries()].sort(([a], [b]) => b - a).slice(0, 4).map(([, reading]) => reading);
+  const { velocity } = measureVelocity(recent, anchor, { windowMin: 20 });
+  if (velocity == null) return null;
+  const pair = trendPresentation(trendFromVelocity(velocity), { below });
+  return pair ? { ...pair, label: pair.word, origin: 'derived' } : null;
+}
+
 // Maps a native Dexcom trend string to our icon/label format.
 // Dexcom returns camelCase strings like "doubleUp", "flat", "singleDown".
 // We normalize to handle snake_case and underscore variants too, then

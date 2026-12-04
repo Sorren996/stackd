@@ -20,11 +20,11 @@ const GRADING =
   /steady|balanced|mixed day|off-balance|optimal|good day|bad day|rough|highs and lows/i;
 const NEUTRAL = "Time in your comfort zone";
 const MOSTLY = "Mostly in your comfort zone";
-const MOST = "Most of the day in your comfort zone";
-const MORE_IN = "More in than out of your comfort zone";
-const ABOUT_HALF = "About half the day in your comfort zone";
-const MORE_OUT = "More out than in your comfort zone";
-const MOSTLY_OUT = "Mostly outside your comfort zone";
+const ALMOST_WHOLE = "Almost the whole day sat in your comfort zone.";
+const MOST_IN = "Most of the day sat in your comfort zone.";
+const ABOUT_HALF = "About half the day sat in your comfort zone.";
+const MORE_OUT = "More of the day sat outside your comfort zone than inside it.";
+const MOSTLY_OUT = "Most of the day sat outside your comfort zone.";
 
 test("the approved strings are the only range wording", () => {
   assert.equal(RANGE_NEUTRAL_LABEL, NEUTRAL);
@@ -37,20 +37,16 @@ test("every percentage lands on its approved comfort-zone tier", () => {
     [29, MOSTLY_OUT],
     [29.4, MOSTLY_OUT],
     [30, MORE_OUT],
-    [44, MORE_OUT],
-    [44.6, ABOUT_HALF],
-    [45, ABOUT_HALF],
+    [49, MORE_OUT],
+    [49.6, ABOUT_HALF],
     [50, ABOUT_HALF],
-    [54, ABOUT_HALF],
-    [54.6, MORE_IN],
-    [55, MORE_IN],
-    [69, MORE_IN],
-    [69.6, MOSTLY],
-    [70, MOSTLY],
-    [84, MOSTLY],
-    [84.6, MOST],
-    [85, MOST],
-    [100, MOST],
+    [69, ABOUT_HALF],
+    [69.6, MOST_IN],
+    [70, MOST_IN],
+    [84, MOST_IN],
+    [84.6, ALMOST_WHOLE],
+    [85, ALMOST_WHOLE],
+    [100, ALMOST_WHOLE],
   ];
   for (const [percentage, expected] of cases) {
     assert.equal(getComfortZoneTier(percentage), expected, `at ${percentage}%`);
@@ -82,7 +78,7 @@ test("an unknown or empty result is never described", () => {
 test("the two earlier screenshots both still read as range, not stability", () => {
   for (const percentage of [77, 82]) {
     const { label } = getDailyBalanceState(percentage);
-    assert.equal(label, MOSTLY);
+    assert.equal(label, MOST_IN);
     assert.doesNotMatch(label, GRADING);
   }
 });

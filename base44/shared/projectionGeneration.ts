@@ -465,6 +465,7 @@ async function runGenerateProjectionForUser({
       value: p.value,
       lower: p.lower,
       upper: p.upper,
+      ...(p.fallback ? { fallback: true } : {}),
     })),
     uncertainty_summary: result.uncertaintySummary,
     data_quality: result.dataQuality,

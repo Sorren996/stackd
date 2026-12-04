@@ -53,7 +53,7 @@ export function readCachedLatestGlucose(ownerId = readStoredCacheOwner()) {
 
   try {
     const reading = JSON.parse(store.getItem(LATEST_GLUCOSE_CACHE_KEY) || "null");
-    return reading?.recorded_at ? [reading] : [];
+    return (Array.isArray(reading) ? reading : [reading]).filter(row => row?.recorded_at).slice(0, 4);
   } catch {
     return [];
   }
@@ -72,13 +72,15 @@ export function readCachedLatestGlucoseSavedAt(ownerId = readStoredCacheOwner())
  */
 export function writeCachedLatestGlucose(reading, ownerId = readStoredCacheOwner()) {
   const store = storage();
-  if (!store || !ownerId || readStoredCacheOwner() !== ownerId || !reading?.recorded_at) return;
+  const payload = Array.isArray(reading) ? reading.filter(row => row?.recorded_at).slice(0, 4) : reading;
+  const first = Array.isArray(payload) ? payload[0] : payload;
+  if (!store || !ownerId || readStoredCacheOwner() !== ownerId || !first?.recorded_at) return;
 
   const meta = readMeta();
   if (meta && meta.ownerId !== ownerId) return;
 
   try {
-    store.setItem(LATEST_GLUCOSE_CACHE_KEY, JSON.stringify(reading));
+    store.setItem(LATEST_GLUCOSE_CACHE_KEY, JSON.stringify(payload));
     store.setItem(
       LATEST_GLUCOSE_CACHE_META_KEY,
       JSON.stringify({ ownerId, savedAt: Date.now() })

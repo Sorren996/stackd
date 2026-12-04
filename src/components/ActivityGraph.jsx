@@ -1,4 +1,5 @@
-import { memo, useMemo, useRef, useEffect, useState, useCallback } from "react";
+import { memo, useMemo, useRef, useEffect, useLayoutEffect, useState, useCallback } from "react";
+import useChartViewport from "@/hooks/useChartViewport";
 import createChartSelectionSource from "@/lib/chartSelectionSource";
 import { createPortal } from "react-dom";
 import { Area, XAxis, YAxis, Line, ComposedChart, ReferenceLine, ReferenceArea } from "recharts";
@@ -309,11 +310,8 @@ function FilterDropdown({ filters, onChange, anchorRect }) {
 }
 
 function ActivityGraph({ doses, activeInsulinBreakdown = [], glucoseReadings = [], carbEntries = [], onSelectLog = null, onDeleteLog = null, glucoseReadOnly = false, projection = null, projectionNote = null, snapshotNow, resumeRevision = 0, historyReady = true, historyLoading = false, historyError = false }) {
-  const previousResume = useRef(resumeRevision);
   const previousNowPosition = useRef(null);
-  // Identity of the scroll container the last anchoring ran against. A newly
-  // mounted container starts at scrollLeft 0 — the oldest edge of the chart —
-  // which is never where the reader left off.
+  const initialSeatRef = useRef(false);
   const lastScrollElRef = useRef(null);
   const [showFilter, setShowFilter] = useState(false);
   const [filterAnchorRect, setFilterAnchorRect] = useState(null);
@@ -397,7 +395,7 @@ function ActivityGraph({ doses, activeInsulinBreakdown = [], glucoseReadings = [
       openMarker("glucose", nearest.reading, e.currentTarget.getBoundingClientRect());
     }
   };
-  const scrollRef = useRef(null);
+  const { scrollRef, attachViewport, measurement } = useChartViewport();
   const tickerRef = useRef(null);
   const tooltipTimeRef = useRef(null);
   const tooltipDateRef = useRef(null);
@@ -420,13 +418,12 @@ function ActivityGraph({ doses, activeInsulinBreakdown = [], glucoseReadings = [
   const anchorTimeRef = useRef(null);
   const lastViewWindowRef = useRef(viewWindow);
   const pendingScrollLeftRef = useRef(0);
-  const containerRef = useRef(null);
-  const graphViewportRef = useRef(null);
+  const lastNativeOffsetRef = useRef(0);
   const monitoringGradientRef = useRef(null);
   const monitoringA11yRef = useRef(null);
   const prevMonitoringActiveRef = useRef(false);
   const monitoringBandRefs = useRef([]);
-  const [containerWidth, setContainerWidth] = useState(600);
+  const containerWidth = measurement?.width ?? 600;
   const [targetRange, setTargetRange] = useState(readTargetRange);
   const [graphHeight, setGraphHeight] = useState(readGraphHeight);
   const [highReference, setHighReference] = useState(readHighReference);
@@ -439,20 +436,7 @@ function ActivityGraph({ doses, activeInsulinBreakdown = [], glucoseReadings = [
     return Number.isFinite(v) && v > 0 ? v : 240;
   });
 
-  useEffect(() => {
-    const target = graphViewportRef.current || containerRef.current;
-    if (!target) return;
-    const ro = new ResizeObserver(([entry]) => {
-      const w = entry.contentRect.width;
-      // Ignore zero-width readings (the dashboard is hidden via `hidden` while
-      // the user is on another tab). Collapsing to 0 would blank the chart and
-      // force a full recompute when they return — keep the last valid width so
-      // the graph stays warm and reappears instantly.
-      if (w > 0) setContainerWidth(w);
-    });
-    ro.observe(target);
-    return () => ro.disconnect();
-  }, []);
+
 
   useEffect(() => {
     const updateSettings = () => {
@@ -534,11 +518,11 @@ function ActivityGraph({ doses, activeInsulinBreakdown = [], glucoseReadings = [
   Math.round(latestGlucoseTime / STEP_MS) * STEP_MS;
   // Half a visible window after the horizon lets the native right edge
   // place the final point exactly at the viewport centre.
-  const forecastEndTime = projectionEndTime(projection);
+  const forecastEndTime = filters.glucose ? projectionEndTime(projection) : null;
   const domainStart = isCandlestick ?
   latestGlucoseBucket - CANDLESTICK_HISTORY_HOURS * HOUR_MS :
   latestGlucoseBucket - HISTORY_DAYS * 24 * HOUR_MS;
-  const domainEnd = (forecastEndTime ?? latestGlucoseTime) + viewWindow * HOUR_MS / 2;
+  const domainEnd = Math.max(forecastEndTime ?? latestGlucoseTime, latestGlucoseTime) + viewWindow * HOUR_MS / 2;
   const filteredGlucoseReadings = useMemo(() =>
   filters.glucose ?
   sortedGlucoseReadings.filter((reading) => reading.time >= domainStart && reading.time <= domainEnd) :
@@ -1178,7 +1162,8 @@ function ActivityGraph({ doses, activeInsulinBreakdown = [], glucoseReadings = [
     scrollBusyRef.current = !automaticScrollRef.current;
     // Following the live edge is only allowed from the live edge. Panning away
     // latches it off until the reader comes back to the edge or taps Now.
-    atRestingRef.current = isAtResting(scrollLeft, restingScrollLeft);
+    atRestingRef.current = isAtResting(scrollLeft, restingScrollLeft, 1);
+    lastNativeOffsetRef.current = scrollLeft;
     scheduleMonitoringOverlayUpdate(scrollLeft);
     scheduleScrollSettle();
   };
@@ -1221,17 +1206,25 @@ function ActivityGraph({ doses, activeInsulinBreakdown = [], glucoseReadings = [
     scrollRef.current.scrollTo({ left: restingScrollLeft, behavior: "smooth" });
   };
 
-  useEffect(() => {
-    if (!scrollRef.current) return;
-    const resumed = previousResume.current !== resumeRevision;
-    previousResume.current = resumeRevision;
-    const freshViewport = lastScrollElRef.current !== scrollRef.current;
-    lastScrollElRef.current = scrollRef.current;
-    const anchorToLatest = shouldAnchorToLatest({
-      resumed,
-      freshViewport,
+  useLayoutEffect(() => {
+    const viewport = scrollRef.current;
+    if (!viewport || measurement?.node !== viewport || !viewport.clientHeight) return;
+    const freshViewport = lastScrollElRef.current !== viewport;
+    lastScrollElRef.current = viewport;
+    const seatedNow = !initialSeatRef.current && Boolean(latestGlucoseReading);
+    if (seatedNow) {
+      initialSeatRef.current = true;
+      automaticScrollRef.current = true;
+      tickerReseatRef.current = true;
+      viewport.scrollLeft = restingScrollLeft;
+      setScrubResetSignal(n => n + 1);
+      scheduleScrollSettle();
+    } else if (freshViewport && initialSeatRef.current) {
+      viewport.scrollLeft = lastNativeOffsetRef.current;
+    }
+    const anchorToLatest = initialSeatRef.current && !freshViewport && shouldAnchorToLatest({
       previousNowPosition: previousNowPosition.current,
-      scrollLeft: scrollRef.current.scrollLeft
+      scrollLeft: viewport.scrollLeft,
     });
     // Auto-follow writes ONLY when the reader is not moving the viewport and was
     // already sitting within 24px of rest. Writing the new resting offset is the
@@ -1248,33 +1241,31 @@ function ActivityGraph({ doses, activeInsulinBreakdown = [], glucoseReadings = [
     // same place on screen.
     const viewChanged = lastViewWindowRef.current !== viewWindow;
     lastViewWindowRef.current = viewWindow;
-    if (viewChanged && anchorTimeRef.current != null) {
+    if (!seatedNow && viewChanged && anchorTimeRef.current != null) {
       const anchorX = (anchorTimeRef.current - domainStart) / totalMs * chartWidth;
       const keepLeft = Math.min(Math.max(anchorX - containerWidth / 2, 0), Math.max(maxScrollLeft, 0));
       scrollRef.current.scrollLeft = keepLeft;
       atRestingRef.current = isAtResting(keepLeft, restingScrollLeft);
       scheduleScrollSettle();
-    } else if (anchorToLatest && followAllowed && Math.abs(scrollRef.current.scrollLeft - restingScrollLeft) > 0.5) {
+    } else if (!seatedNow && anchorToLatest && followAllowed && Math.abs(scrollRef.current.scrollLeft - restingScrollLeft) > 0.5) {
       automaticScrollRef.current = true;
       scrollRef.current.scrollLeft = restingScrollLeft;
       scheduleScrollSettle();
     }
     previousNowPosition.current = restingScrollLeft;
-    updateMonitoringOverlay(scrollRef.current.scrollLeft);
+    lastNativeOffsetRef.current = viewport.scrollLeft;
+    updateMonitoringOverlay(viewport.scrollLeft);
+  }, [measurement, restingScrollLeft, latestGlucoseReading?.time, filters.glucose, glucoseLinePoints.length, positionedMonitoringIntervals, glucoseUnits, resumeRevision, viewWindow, chartWidth]);
 
-    return () => {
-      if (scrollFrameRef.current) cancelAnimationFrame(scrollFrameRef.current);
-      if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
-    };
-  }, [restingScrollLeft, latestGlucoseBucket, filters.glucose, glucoseLinePoints.length, positionedMonitoringIntervals, glucoseUnits, resumeRevision, viewWindow, chartWidth]);
+  useEffect(() => () => {
+    if (scrollFrameRef.current) cancelAnimationFrame(scrollFrameRef.current);
+    if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+  }, []);
 
-  // The waiting state keeps the SAME root element as the chart, so the measured
-  // container and its ResizeObserver survive the swap. Returning a different
-  // root here detached the observer, which froze the chart width at its default
-  // and left the trace mis-scaled once data arrived.
+  // The scroll viewport measures itself when the saved chart becomes available.
   if (!historyReady || !doses.length && !glucoseReadings.length && !carbEntries.length) {
     return (
-      <div ref={containerRef} className="relative overflow-visible">
+      <div className="relative w-full min-w-0 overflow-visible">
         <div className="flex min-h-[240px] items-center justify-center px-5 text-center text-sm text-muted-foreground" role="status">
           {!historyReady ? historyLoading ? 'Loading saved history…' : 'Saved history is unavailable right now.' :
           historyError ? 'Saved history is unavailable right now.' : 'No readings or logs in this window yet.'}
@@ -1309,7 +1300,7 @@ function ActivityGraph({ doses, activeInsulinBreakdown = [], glucoseReadings = [
   // The strip subscribes directly to the chart's scroll-frame channel.
 
   return (
-    <div ref={containerRef} className="relative overflow-visible">
+    <div className="relative w-full min-w-0 overflow-visible">
       <div ref={monitoringA11yRef} className="sr-only" aria-live="polite" role="status" />
       {/* Controls — portaled into the Daily Flow header slot */}
       {(() => {
@@ -1423,7 +1414,6 @@ function ActivityGraph({ doses, activeInsulinBreakdown = [], glucoseReadings = [
           at rest and on past readings it remains empty. */}
       <ProjectionEstimateStrip selectionSource={selectionSource} lowCrossingMinutes={projection?.effective_parameters?.shapeEngine?.lowCrossingMinutes} />
       <div
-          ref={graphViewportRef}
           className="relative overflow-hidden"
           style={{ width: "100%" }}>
       {showSparseHint &&
@@ -1456,8 +1446,8 @@ function ActivityGraph({ doses, activeInsulinBreakdown = [], glucoseReadings = [
           })()}
       {/* monitoring gradient bands live inside the scrollable chart below */}
       <div
-            ref={scrollRef}
-            className="overflow-x-auto"
+            ref={attachViewport}
+            className="w-full min-w-0 overflow-x-auto"
             style={{
               WebkitOverflowScrolling: "touch",
               // THE SCROLL CONTAINER ITSELF, not a child: the browser's own
@@ -1465,6 +1455,7 @@ function ActivityGraph({ doses, activeInsulinBreakdown = [], glucoseReadings = [
               // auto, so "none" is declared right here. Nothing to bounce means
               // nothing to pull back afterwards.
               overscrollBehaviorX: "none",
+              overflowAnchor: "none",
               scrollbarWidth: "none",
               overflowY: "hidden"
             }}

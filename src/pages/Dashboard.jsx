@@ -17,6 +17,8 @@ import { mergeReadingSeries } from "@/lib/glucoseSeries";
 import { useAuth } from "@/lib/AuthContext";
 import { useDexcomRefresh } from "@/hooks/useDexcomRefresh";
 import { useLatestProjection } from "@/hooks/useLatestProjection";
+import { useUserSettings } from "@/hooks/useUserSettings";
+import availableProjection from "@/lib/projection/availableProjection";
 import DexcomSyncStatus from "@/components/DexcomSyncStatus";
 import ConnectGlucoseSourcePrompt from "@/components/ConnectGlucoseSourcePrompt";
 import SensorSessionBanner from "@/components/SensorSessionBanner";
@@ -92,10 +94,11 @@ export default function Dashboard() {
     isSuccess: latestQuerySuccess,
   } = useQuery({
     queryKey: ["latest-glucose", user.id],
-    queryFn: ({ signal }) => boundedRead(() => base44.entities.GlucoseReading.filter({ source: { $ne: 'system' }, $or: [{ user_id: user.id }, { created_by_id: user.id }] }, "-recorded_at", 1), signal),
+    queryFn: ({ signal }) => boundedRead(() => base44.entities.GlucoseReading.filter({ source: { $ne: 'system' }, $or: [{ user_id: user.id }, { created_by_id: user.id }] }, "-recorded_at", 4), signal),
     retry: false,
     networkMode: 'always',
     staleTime: 30 * 1000,
+    refetchOnMount: 'always',
     refetchInterval: dexcomConnected ? 60_000 : false,
     gcTime: GRAPH_DATA_MS,
     // A tab switch paints the saved reading from cache and revalidates quietly
@@ -109,7 +112,7 @@ export default function Dashboard() {
 
   useEffect(() => {
     if (isFetchedAfterMount && latestQuerySuccess && rawLatestGlucoseRows[0]?.source !== 'system') {
-      writeCachedLatestGlucose(rawLatestGlucoseRows[0], user.id);
+      writeCachedLatestGlucose(rawLatestGlucoseRows, user.id);
     }
   }, [rawLatestGlucoseRows, isFetchedAfterMount, latestQuerySuccess, user.id]);
 
@@ -183,10 +186,15 @@ export default function Dashboard() {
   // Generation follows the newest reading only; freshness is decided inside
   // the hook by a single clock, so nothing here adds a second age rule.
   const { projection, abstainNote } = useLatestProjection({
-    latestReadingTime: latestGlucoseRows[0]?.recorded_at || null,
-    // Only a live sensor gives a forecast something to extend.
+    latestReadingTime: mergedGraphReadings.find(r => r.source !== 'system')?.recorded_at ?? null,
     enabled: dexcomConnected,
   });
+  const { settings: projectionSettings } = useUserSettings();
+  const chartProjection = useMemo(() => freshness.verified && historyReady
+    ? availableProjection(projection, mergedGraphReadings,
+        graphCarbsSource.length ? graphCarbsSource : carbEntries,
+        graphDosesSource.length ? graphDosesSource : doses, projectionSettings, now)
+    : null, [freshness.verified, historyReady, projection, mergedGraphReadings, graphCarbsSource, graphDosesSource, carbEntries, doses, projectionSettings, now]);
 
   // ── Cadence-aware Dexcom refresh ──────────────────────────
   // The Dashboard periodically asks the centralized gate whether a new
@@ -482,7 +490,7 @@ export default function Dashboard() {
                   carbEntries={graphCarbs}
                   onSelectLog={setEditingLog}
                   onDeleteLog={handleDeleteLog}
-                  projection={freshness.verified ? projection : null}
+                  projection={chartProjection}
                   projectionNote={freshness.verified ? abstainNote : null}
                   snapshotNow={now}
                   resumeRevision={freshness.revision}

@@ -83,7 +83,7 @@ describe("shared daily balance reuses the patient calculation", () => {
     const result = computeSharedDailyBalance(readings, 70, 180, CHICAGO_TODAY_START);
     assert.equal(result.percent, 50); // 2 of 4 in range
     assert.equal(result.readingCount, 4);
-    assert.equal(result.label, "About half the day in your comfort zone");
+    assert.equal(result.label, "About half the day sat in your comfort zone.");
   });
 
   test("the labels describe the range share, never a day grade", () => {
@@ -99,10 +99,10 @@ describe("shared daily balance reuses the patient calculation", () => {
       }
       return computeSharedDailyBalance(arr, 70, 180, CHICAGO_TODAY_START).label;
     };
-    assert.equal(at(90), "Most of the day in your comfort zone");
-    assert.equal(at(80), "Mostly in your comfort zone");
-    assert.equal(at(60), "More in than out of your comfort zone");
-    assert.equal(at(40), "More out than in your comfort zone");
+    assert.equal(at(90), "Almost the whole day sat in your comfort zone.");
+    assert.equal(at(80), "Most of the day sat in your comfort zone.");
+    assert.equal(at(60), "About half the day sat in your comfort zone.");
+    assert.equal(at(40), "More of the day sat outside your comfort zone than inside it.");
   });
 
   test("the day boundary follows the sharer, not the follower", () => {

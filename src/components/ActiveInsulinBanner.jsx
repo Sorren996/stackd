@@ -40,7 +40,7 @@ import CurrentGlucoseCard from "./graph/CurrentGlucoseCard";
 import LiveReadingPlaceholder from "./graph/LiveReadingPlaceholder";
 import { filterReadingsForStats } from "@/lib/timeInRange";
 import { homeDaySummary } from '@/lib/homeDaySummary';
-import { resolveGlucoseTrend } from "@/lib/glucoseTrend";
+import { resolveHomeGlucoseTrend } from "@/lib/glucoseTrend";
 import { useDexcomConnection } from "@/hooks/useDexcomConnection";
 import { useGlucoseStaleness } from "@/hooks/useGlucoseStaleness";
 import { getLatestDexcomReading, STALE_READING_MINUTES } from "@/lib/glucoseStaleness";
@@ -1051,13 +1051,7 @@ export default function ActiveInsulinBanner({ doses = [], latestGlucose, liveRea
   }), [balanceReadings, historyReady, snapshotNow, nowMinute, insulinSettings.targetLow, insulinSettings.targetHigh, targetRange.low, targetRange.high]);
   const { percentage: comfortZonePercentage, breakdown: dailyTimeBreakdown, isGathering } = daySummary;
 
-  // The sensor's own arrow wins when the source supplies one — that is what
-  // makes a genuine Dexcom double-down draw as a double-down. Both Dexcom
-  // sources are honoured (the API and Share, which is what a connected Share
-  // account writes), and when nothing is known no arrow is drawn.
-  const resolvedTrend = useMemo(() => resolveGlucoseTrend(latestGlucose, safeGlucoseReadings, {
-    below: latestGlucose?.value < targetRange.low,
-  }), [latestGlucose, safeGlucoseReadings, targetRange.low]);
+  const resolvedTrend = resolveHomeGlucoseTrend(latestGlucose, safeGlucoseReadings, snapshotNow ?? Date.now(), latestGlucose?.value < targetRange.low);
 
   const glucoseValue = latestGlucose?.value;
   const targetLow = targetRange.low;
@@ -1208,7 +1202,7 @@ export default function ActiveInsulinBanner({ doses = [], latestGlucose, liveRea
           )}
           unit={glucoseReadingUnit(glucoseValue, latestGlucose?.value_qualifier)}
           caption={statusCopyStale ? (latestGlucose ? 'Last known reading' : 'Reading unavailable') : rangeCardLabel}
-          trendIcon={!statusCopyStale && glucoseValue != null && trend ? <TrendMark trend={trend} /> : null}
+          trendIcon={glucoseValue != null && resolvedTrend ? <TrendMark trend={resolvedTrend} /> : null}
           trendColor={inRange ? "#3f3830" : glucoseColor}
           subcaption={
           <span className="font-serif-italic" title={Number.isFinite(sourceTime) ? new Date(sourceTime).toLocaleString() : undefined}>{latestGlucose ? 'reading ' : ''}{(() => {
@@ -1236,6 +1230,7 @@ export default function ActiveInsulinBanner({ doses = [], latestGlucose, liveRea
 
         <DailyBalanceSection
           percentage={comfortZonePercentage}
+          readingShare={daySummary.readingShare}
           breakdown={dailyTimeBreakdown}
           isGathering={isGathering}
           loading={!historyReady && historyLoading}

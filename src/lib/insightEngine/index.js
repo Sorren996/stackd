@@ -610,6 +610,18 @@ function computeConfidence(dq, hasActiveInputs, momentum, modelResolution, uncer
 
 // ── Projection ──────────────────────────────────────────────────────────────
 
+export function projectionEvidenceReason(snapshot) {
+  if (!snapshot.anchor || snapshot.dataQuality.staleReadings) return 'No fresh glucose reading yet.';
+  const measured = snapshot.readings.filter(r => r.source !== 'manual').slice(-MIN_READINGS_TO_PROJECT);
+  if (measured.length < MIN_READINGS_TO_PROJECT || snapshot.anchor.time - measured[0].time > 45 * MINUTE_MS) {
+    return 'Not enough recent readings yet.';
+  }
+  if (measured.some((r, index) => index > 0 && r.time - measured[index - 1].time > 20 * MINUTE_MS) ||
+      snapshot.anchor.time - measured.at(-1).time > 20 * MINUTE_MS) return 'There is a gap in the latest readings.';
+  if (!snapshot.dataQuality.calibrated) return 'Add your plan details to see an estimate.';
+  return null;
+}
+
 export function projectGlucose(snapshot, opts = {}) {
   const horizonMin = Number(opts.horizonMin) > 0
     ? Math.max(5, Math.min(180, Number(opts.horizonMin)))
@@ -690,18 +702,8 @@ export function projectGlucose(snapshot, opts = {}) {
     modelResolution, uncertaintyCalibration
   );
 
-  // Abstain only for absent evidence. A wide band, several doses on board or an
-  // uncalibrated plan are reasons to be LESS SURE — drawn as a wider band, never
-  // as an empty forecast.
-  // A hand-logged point is an instant, not a grid point. Without enough
-  // *measured* readings the forecast would be invented from sparse notes, so
-  // this stays the abstain answer it already was.
-  const measuredReadings = snapshot.readings.filter((r) => r.source !== "manual");
-  // With only hand-logged notes there is no level to stand on, so the answer
-  // stays the same abstention it always was.
-  if (measuredReadings.length < MIN_READINGS_TO_PROJECT) {
-    return abstainedResult("Not enough recent readings yet — a few more samples will bring the estimate back.", confidence, snapshot.anchor);
-  }
+  const evidenceReason = projectionEvidenceReason(snapshot);
+  if (evidenceReason) return abstainedResult(evidenceReason, confidence, snapshot.anchor);
 
   // ── Drawn, not withheld ────────────────────────────────────────────────
   // Uneven readings, several doses on board or a wide band are reasons to be
@@ -778,11 +780,17 @@ export function projectGlucose(snapshot, opts = {}) {
     );
   // The longest honest horizon, or 15 minutes as the floor — a forecast is
   // drawn either way.
-  const drawLimitMin = usableHorizons.length > 0 ? usableHorizons[0] : Math.min(15, horizonMin);
+  const drawLimitMin = hasActiveInputs ? horizonMin : usableHorizons.length > 0 ? usableHorizons[0] : Math.min(15, horizonMin);
 
   const trajectory = [];
   let halfWidthSoFar = 0;
-  for (const point of superposition.points) {
+  const validPoints = (superposition.points ?? []).filter(p => [p.time, p.min_offset, p.value, p.rate].every(Number.isFinite));
+  const usePersistence = hasActiveInputs && !validPoints.some(p => p.min_offset > 0 && p.min_offset <= drawLimitMin);
+  const points = usePersistence ? Array.from({ length: Math.ceil(drawLimitMin / stepMin) + 1 }, (_, i) => {
+    const offset = Math.min(drawLimitMin, i * stepMin);
+    return { time: anchorTime + offset * MINUTE_MS, min_offset: offset, value: anchorValue, rate: 0 };
+  }) : validPoints;
+  for (const point of points) {
     if (point.min_offset <= 0) {
       trajectory.push({
         time: point.time,
@@ -806,6 +814,7 @@ export function projectGlucose(snapshot, opts = {}) {
       value: point.value,
       lower: Math.round(point.value - halfWidthSoFar),
       upper: Math.round(point.value + halfWidthSoFar),
+      ...(usePersistence ? { fallback: true } : {}),
     });
   }
 

@@ -44,6 +44,7 @@ export default function DailyBalanceDetailSheet({
   open,
   onClose,
   percentage,
+  readingShare = false,
   breakdown,
   readings,
   targetLow,
@@ -80,12 +81,12 @@ export default function DailyBalanceDetailSheet({
         </div>
 
         <div className="px-6 pb-2 pt-3">
-          <div className="section-label">{RANGE_NEUTRAL_LABEL}</div>
+          <div className="section-label">{readingShare ? "Readings in your comfort zone" : RANGE_NEUTRAL_LABEL}</div>
         </div>
 
         {/* Hero: percentage + state */}
         <div className="px-6 pt-2">
-          <div className="flex items-end gap-2" style={{ alignItems: "last baseline" }}>
+          <div className="flex flex-col items-start gap-2">
             <span className="anchor-number shrink-0" style={{ color: PALETTE.ink }}>
               {displayValue}
             </span>

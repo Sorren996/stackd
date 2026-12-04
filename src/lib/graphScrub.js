@@ -39,8 +39,8 @@ export function projectionEndTime(projection) {
   const trajectory = Array.isArray(projection.trajectory) ? projection.trajectory : [];
   let end = null;
   for (const point of trajectory) {
-    const time = timeOf(point?.time);
-    if (Number.isFinite(time) && (end === null || time > end)) end = time;
+    const time = point?.time == null ? NaN : timeOf(point.time);
+    if (point?.value != null && Number.isFinite(Number(point.value)) && Number.isFinite(time) && (end === null || time > end)) end = time;
   }
   return end;
 }
@@ -76,8 +76,9 @@ export function buildScrubEntries({ segments = [], trajectory = [], abstained = 
 
   const forecast = abstained ? [] : (trajectory || [])
     .map((point) => {
-      const time = timeOf(point?.time);
-      const value = Number(point?.value);
+      if (point?.time == null || point.value == null) return null;
+      const time = timeOf(point.time);
+      const value = Number(point.value);
       if (!Number.isFinite(time) || !Number.isFinite(value)) return null;
       // Only the future: a point at or before the newest reading is history.
       if (anchor && time <= anchor.time) return null;
@@ -88,6 +89,7 @@ export function buildScrubEntries({ segments = [], trajectory = [], abstained = 
         run: -1,
         plotValue: plotValueOf(value),
         qualifier: null,
+        fallback: point.fallback === true,
         minOffset: Number.isFinite(Number(point?.min_offset)) ? Number(point.min_offset) : null,
         lower: point.lower != null && Number.isFinite(Number(point.lower)) ? Number(point.lower) : null,
         upper: point.upper != null && Number.isFinite(Number(point.upper)) ? Number(point.upper) : null,

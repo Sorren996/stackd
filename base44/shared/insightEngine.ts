@@ -209,6 +209,7 @@ export interface ProjectionPoint {
   value: number;
   lower: number;
   upper: number;
+  fallback?: boolean;
 }
 
 export interface ProjectionResult {
@@ -870,17 +871,15 @@ export function projectGlucose(
     modelResolution, uncertaintyCalibration
   );
 
-  // ── Abstain only for absent evidence ───────────────────────────────────
-  // Never because the band is wide, never because several doses are on board,
-  // never because the plan is uncalibrated: each of those is a reason to be
-  // LESS SURE, and less sure is drawn as a wider band. The only reasons left are
-  // the ones above (no fresh reading) and this one — too few readings to
-  // establish a level at all.
-  // A hand-logged point is an instant, not a grid point. Without enough
-  // *measured* readings the forecast would be invented from sparse notes, so
-  // this stays the abstain answer it already was.
-  const measuredReadings = snapshot.readings.filter((r) => r.source !== "manual");
-  if (measuredReadings.length < MIN_READINGS_TO_PROJECT) {
+  // Judge the most recent run; an older gap can widen the band without blanking a recovered trace.
+  const measured = snapshot.readings.filter(r => r.source !== 'manual').slice(-MIN_READINGS_TO_PROJECT);
+  const evidenceReason = measured.length < MIN_READINGS_TO_PROJECT || snapshot.anchor.time - measured[0].time > 45 * MINUTE_MS
+    ? 'Not enough recent readings yet.'
+    : measured.some((r, index) => index > 0 && r.time - measured[index - 1].time > 20 * MINUTE_MS) ||
+      snapshot.anchor.time - measured.at(-1)!.time > 20 * MINUTE_MS
+    ? 'There is a gap in the latest readings.'
+    : !snapshot.dataQuality.calibrated ? 'Add your plan details to see an estimate.' : null;
+  if (evidenceReason) {
     return {
       trajectory: [],
       anchor: snapshot.anchor,
@@ -890,7 +889,7 @@ export function projectGlucose(
       horizonMinutes: horizonMin,
       confidence,
       abstained: true,
-      abstainReason: "Not enough recent readings yet — a few more samples will bring the estimate back.",
+      abstainReason: evidenceReason,
       dataQuality: snapshot.dataQuality,
       uncertaintySummary: null,
       inputProvenance: null,
@@ -982,11 +981,17 @@ export function projectGlucose(
     );
   // The longest honest horizon, or 15 minutes as the floor — a forecast is
   // drawn either way.
-  const drawLimitMin = opts.residualBandWillTruncate ? horizonMin : usableHorizons.length > 0 ? usableHorizons[0] : Math.min(15, horizonMin);
+  const drawLimitMin = opts.residualBandWillTruncate || hasActiveInputs ? horizonMin : usableHorizons.length > 0 ? usableHorizons[0] : Math.min(15, horizonMin);
 
   const trajectory: ProjectionPoint[] = [];
   let halfWidthSoFar = 0;
-  for (const point of superposition.points) {
+  const validPoints = (superposition.points ?? []).filter(p => [p.time, p.min_offset, p.value, p.rate].every(Number.isFinite));
+  const usePersistence = hasActiveInputs && !validPoints.some(p => p.min_offset > 0 && p.min_offset <= drawLimitMin);
+  const points = usePersistence ? Array.from({ length: Math.ceil(drawLimitMin / stepMin) + 1 }, (_, i) => {
+    const offset = Math.min(drawLimitMin, i * stepMin);
+    return { time: anchorTime + offset * MINUTE_MS, min_offset: offset, value: anchorValue, rate: 0 };
+  }) : validPoints;
+  for (const point of points) {
     if (point.min_offset <= 0) {
       trajectory.push({
         time: point.time,
@@ -1013,6 +1018,7 @@ export function projectGlucose(
       value: point.value,
       lower: Math.round(point.value - halfWidthSoFar),
       upper: Math.round(point.value + halfWidthSoFar),
+      ...(usePersistence ? { fallback: true } : {}),
     });
   }
 

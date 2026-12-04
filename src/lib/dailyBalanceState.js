@@ -19,12 +19,11 @@ export const RANGE_MOSTLY_LABEL = "Mostly in your comfort zone";
 // grades the day, names a quality, or implies a cause, and every percentage
 // from 0 to 100 lands on one of them, so a headline always exists.
 const COMFORT_ZONE_TIERS = [
-  { min: 85, label: "Most of the day in your comfort zone" },
-  { min: 70, label: RANGE_MOSTLY_LABEL },
-  { min: 55, label: "More in than out of your comfort zone" },
-  { min: 45, label: "About half the day in your comfort zone" },
-  { min: 30, label: "More out than in your comfort zone" },
-  { min: -1, label: "Mostly outside your comfort zone" },
+  { min: 85, label: "Almost the whole day sat in your comfort zone." },
+  { min: 70, label: "Most of the day sat in your comfort zone." },
+  { min: 50, label: "About half the day sat in your comfort zone." },
+  { min: 30, label: "More of the day sat outside your comfort zone than inside it." },
+  { min: -1, label: "Most of the day sat outside your comfort zone." },
 ];
 
 // The tier phrase for a percentage, or null when there is no number to

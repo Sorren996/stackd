@@ -11,6 +11,7 @@ import { RANGE_NEUTRAL_LABEL, getRangeSummaryQualifier } from "@/lib/dailyBalanc
 // target that opens the Daily Balance detail sheet.
 export default function DailyBalanceSection({
   percentage,
+  readingShare = false,
   breakdown,
   isGathering,
   readings,
@@ -23,7 +24,7 @@ export default function DailyBalanceSection({
   const [open, setOpen] = useState(false);
   const qualifier = getRangeSummaryQualifier(percentage);
   const hasData = percentage != null && Number.isFinite(percentage);
-  const displayValue = hasData ? `${Math.floor(percentage)}%` : "--";
+  const displayValue = hasData ? `${Math.round(percentage)}%` : "--";
 
   return (
     <>
@@ -31,11 +32,11 @@ export default function DailyBalanceSection({
         type="button"
         onClick={() => hasData && setOpen(true)}
         className="mt-6 block w-full text-left"
-        aria-label="Open time in your comfort zone detail">
+        aria-label={readingShare ? "Open readings in your comfort zone detail" : "Open time in your comfort zone detail"}>
         
-        <div className="section-label">{RANGE_NEUTRAL_LABEL}</div>
+        <div className="section-label">{readingShare ? "Readings in your comfort zone" : RANGE_NEUTRAL_LABEL}</div>
 
-        <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 px-1">
+        <div className="mt-2 flex flex-col items-start gap-1 px-1">
           <span
             className="tabular-nums"
             style={{
@@ -48,14 +49,14 @@ export default function DailyBalanceSection({
             
             {displayValue}
           </span>
-          {hasData && !isGathering && qualifier &&
+          {hasData && qualifier &&
           <span className="text-sm font-medium leading-snug" style={{ color: "#7a6b5d" }}>
               {qualifier}
             </span>
           }
-          {isGathering &&
+          {!hasData && isGathering &&
           <span className="text-sm font-medium" style={{ color: "#7a6b5d" }}>
-              {hasData ? 'Saved picture so far' : loading ? 'Loading today’s saved history…' : unavailable ? 'Saved history unavailable' : 'Waiting for more readings today'}
+              {loading ? 'Loading today’s saved history…' : unavailable ? 'Saved history unavailable' : 'Waiting for more readings today'}
             </span>
           }
         </div>
@@ -101,6 +102,7 @@ export default function DailyBalanceSection({
         onClose={() => setOpen(false)}
         coverage={coverage}
         percentage={percentage}
+        readingShare={readingShare}
         breakdown={breakdown}
         readings={readings}
         targetLow={targetLow}
