@@ -92,9 +92,14 @@ export function buildWindowBalance({ entries = [], doses = [], from, to, now }) 
 
   insulinDoses.sort((a, b) => a.curve[0].time - b.curve[0].time);
 
+  // The whole domain, not just up to now: each curve keeps running to the end
+  // of its own action. `end` is always a sample, so the solid-to-forecast split
+  // lands exactly on the now column.
   const times = [];
-  for (let t = from; t <= end; t += STEP_MS) times.push(t);
-  if (times[times.length - 1] !== end) times.push(end);
+  for (let t = from; t < end; t += STEP_MS) times.push(t);
+  times.push(end);
+  for (let t = end + STEP_MS; t < to; t += STEP_MS) times.push(t);
+  if (times[times.length - 1] !== to) times.push(to);
 
   const series = (curves, field) => times.map((t) => ({ t, v: curves.reduce((total, curve) => total + valueAt(curve, t, field), 0) }));
 

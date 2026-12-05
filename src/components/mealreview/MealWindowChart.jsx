@@ -5,9 +5,11 @@ import { clock } from '@/components/mealreview/reviewDisplay';
 
 // Markers answer a tap (the log preview popover) and a long press (Edit and
 // Delete). The plot itself is left alone: it pans, it does not swipe.
-export default function MealWindowChart({ glucoseReadings = [], from, to, now, targetLow = 70, targetHigh = 180, markers = [], startValue, onMarkerTap, onMarkerLongPress }) {
+export default function MealWindowChart({ glucoseReadings = [], from, to, now, targetLow = 70, targetHigh = 180, markers = [], startValue, onMarkerTap, onMarkerLongPress, onWidth }) {
   const host = useRef(null), [w, setW] = useState(320), press = useRef({ timer: 0, fired: false });
-  useLayoutEffect(() => { const el = host.current, measure = () => { if (el.clientWidth) setW(el.clientWidth); }; measure(); const ro = new ResizeObserver(measure); ro.observe(el); return () => ro.disconnect(); }, []);
+  // The width every marker is placed with is published too, so the band beneath
+  // can lay out in exactly the same coordinate space.
+  useLayoutEffect(() => { const el = host.current, measure = () => { if (el.clientWidth) { setW(el.clientWidth); onWidth?.(el.clientWidth); } }; measure(); const ro = new ResizeObserver(measure); ro.observe(el); return () => ro.disconnect(); }, []);
   const end = Math.min(now, to), rows = glucoseReadings.filter(r => r?.source !== 'system' && !r?.is_interpolated && r?.value != null).map(r => ({ time: Date.parse(r.recorded_at), value: Number(r.value) })).filter(p => p.time >= from && p.time <= end && Number.isFinite(p.value)).sort((a, b) => a.time - b.time);
   if (rows.length && Number.isFinite(startValue) && rows[0].time > from) rows.unshift({ time: from, value: startValue });
   const points = rows.filter((p, i) => !i || rows[i - 1].time !== p.time), values = points.map(p => p.value);

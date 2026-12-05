@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import MealWindowChart from '@/components/mealreview/MealWindowChart';
 import WindowBalanceRow from '@/components/mealreview/WindowBalanceRow';
-import { buildWindowBalance, plotX } from '@/lib/mealWindowBalance';
+import { buildWindowBalance } from '@/lib/mealWindowBalance';
 
 // "7:11" — a key is read at a glance, so the meridiem is left off.
 const keyTime = (time) => Number.isFinite(time)
@@ -20,18 +20,10 @@ function balanceSentence(balance) {
 // The glucose plot and the carbs/insulin band are one figure: one time domain,
 // one playhead, one key, one sentence.
 export default function MealWindowFigure({ entries = [], doses = [], from, to, now, ...chartProps }) {
-  const host = useRef(null), keyRow = useRef(null);
+  const keyRow = useRef(null);
+  // The plot's own measured width, never a second measurement of our own: the
+  // band and its now line then live in exactly the marker's coordinate space.
   const [width, setWidth] = useState(320), [compactKey, setCompactKey] = useState(false);
-
-  useLayoutEffect(() => {
-    const el = host.current;
-    if (!el) return;
-    const measure = () => { if (el.clientWidth) setWidth(el.clientWidth); };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
 
   // A narrower window gets a fresh chance to show names before falling back.
   useLayoutEffect(() => { setCompactKey(false); }, [width]);
@@ -47,12 +39,9 @@ export default function MealWindowFigure({ entries = [], doses = [], from, to, n
   );
   const sentence = balance ? balanceSentence(balance) : null;
 
-  return <div className="mr-window" ref={host}>
-    <div className="mr-plot-pair">
-      <MealWindowChart from={from} to={to} now={now} {...chartProps} />
-      {balance && <WindowBalanceRow balance={balance} width={width} />}
-      {balance && <span className="mr-playhead" aria-hidden="true" style={{ left: `${plotX(balance.end, width, from, to)}px` }} />}
-    </div>
+  return <div className="mr-window">
+    <MealWindowChart from={from} to={to} now={now} {...chartProps} onWidth={setWidth} />
+    {balance && <WindowBalanceRow balance={balance} width={width} />}
 
     {balance && <>
       <div className="mr-axis" aria-hidden="true">
