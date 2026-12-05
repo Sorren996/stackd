@@ -46,6 +46,15 @@ function valueAt(curve, time, field) {
 
 const clampPct = (part, whole) => (whole > 0 ? Math.max(0, Math.min(100, Math.round((part / whole) * 100))) : null);
 
+// A curve begins at its own event: nothing is drawn before it, not even a flat
+// run along the baseline.
+function trimToStart(series, start) {
+  if (!Number.isFinite(start)) return [];
+  const kept = series.filter((point) => point.t >= start);
+  if (kept.length && kept[0].t > start) kept.unshift({ t: start, v: 0 });
+  return kept;
+}
+
 /**
  * Builds every series the window band needs for one review window.
  * Returns null when there is no window to draw.
@@ -81,15 +90,25 @@ export function buildWindowBalance({ entries = [], doses = [], from, to, now }) 
     .map((dose) => ({ units: Number(dose?.units) || 0, curve: generateActivityCurve(dose, 3) }))
     .filter((dose) => dose.units > 0 && dose.curve.length && dose.curve[0].time <= end);
 
+  insulinDoses.sort((a, b) => a.curve[0].time - b.curve[0].time);
+
   const times = [];
   for (let t = from; t <= end; t += STEP_MS) times.push(t);
   if (times[times.length - 1] !== end) times.push(end);
 
   const series = (curves, field) => times.map((t) => ({ t, v: curves.reduce((total, curve) => total + valueAt(curve, t, field), 0) }));
 
-  const aggregate = series(meals.flatMap((meal) => meal.curves), 'absorptionRateGPerMin');
-  meals.forEach((meal) => { meal.series = series(meal.curves, 'absorptionRateGPerMin'); });
-  const insulin = series(insulinDoses.map((dose) => dose.curve), 'activityUnitsPerMinute');
+  // The raw per-meal series first, then the wash as their exact sum on the
+  // same grid. Every carb series is later divided by one shared maximum (the
+  // wash's peak), so the wash edge always meets the top of the stack.
+  meals.forEach((meal) => { meal.raw = series(meal.curves, 'absorptionRateGPerMin'); });
+  const rawAggregate = times.map((t, index) => ({ t, v: meals.reduce((total, meal) => total + meal.raw[index].v, 0) }));
+  const rawInsulin = series(insulinDoses.map((dose) => dose.curve), 'activityUnitsPerMinute');
+
+  meals.forEach((meal) => { meal.start = Math.max(from, meal.time); meal.series = trimToStart(meal.raw, meal.start); });
+  const aggregate = trimToStart(rawAggregate, meals.length ? Math.min(...meals.map((meal) => meal.start)) : null);
+  const insulinStart = insulinDoses.length ? Math.max(from, insulinDoses[0].curve[0].time) : null;
+  const insulin = trimToStart(rawInsulin, insulinStart);
 
   const carbsTotal = meals.reduce((total, meal) => total + meal.foods.reduce((sum, food) => sum + food.carbs, 0), 0);
   const carbsLeft = meals.reduce((total, meal) => total + meal.foods.reduce((sum, food) => sum + getCarbAbsorptionAt(food, end).remainingGrams, 0), 0);
